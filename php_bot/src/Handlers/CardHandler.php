@@ -120,8 +120,8 @@ final class CardHandler
             $key = $prefix . $period;
             $pct = Plans::discount($uzs[$key], $monthly, $months);
             $label = $ctx->t('period_' . $period);
-            $lines[] = '• ' . $label . ': <b>' . Plans::fmtUzs($uzs[$key]) . '</b> ' . $ctx->t('som') . ($pct > 0 ? $ctx->t('plan_save', ['pct' => $pct]) : '');
-            $rows[] = Keyboards::btn($label . ' — ' . Plans::fmtUzs($uzs[$key]), 'pl:cb:' . $cat[$key]['key']);
+            $lines[] = '• ' . $label . ': <b>' . Plans::fmtUzs($uzs[$key]) . '</b> ' . $ctx->t('som') . ($pct > 0 ? $ctx->t('plan_save', ['pct' => $pct]) : '') . ($period === '1y' && $pct > 0 ? $ctx->t('plan_best') : '');
+            $rows[] = Keyboards::btn($label . ' — ' . Plans::fmtUzs($uzs[$key]) . ($pct > 0 ? ' · −' . $pct . '%' : ''), 'pl:cb:' . $cat[$key]['key']);
         }
         $rows = array_chunk($rows, 2);
         $rows[] = Keyboards::navRow($ctx->lang, 'pl:card');

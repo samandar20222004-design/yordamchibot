@@ -3,6 +3,11 @@
 declare(strict_types=1);
 
 date_default_timezone_set('UTC');
+if (PHP_SAPI !== 'cli') {
+    // PHP ogohlantirishlari brauzerga/Telegram'ga emas, faqat server logiga (fayl yo'llari oshkor bo'lmasin, JSON buzilmasin)
+    @ini_set('display_errors', '0');
+    @ini_set('log_errors', '1');
+}
 mb_internal_encoding('UTF-8');
 
 spl_autoload_register(static function (string $class): void {

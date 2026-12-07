@@ -27,10 +27,10 @@ $kb = $mk($fake->of('sendMessage')[0] ?? []);
 T::check('sozlamalar: tarif, taklif, promo tugmalari', strpos($kb, 'pl:show') !== false && strpos($kb, 'ref:show') !== false && strpos($kb, 'promo:ask') !== false);
 T::check('sozlamalarda joriy tarif: FREE', strpos($fake->lastText(), 'Tarif: <b>FREE</b>') !== false);
 $text($U, '/plans');
-T::check('/plans: FREE/PRO/ULTRA limitlari', strpos($fake->lastText(), 'Sizning tarifingiz: <b>FREE</b>') !== false
-    && strpos($fake->lastText(), '📢 10 kanal') !== false && strpos($fake->lastText(), '📢 30 kanal') !== false);
+T::check('/plans: FREE/PRO/ULTRA limitlari', strpos($fake->lastText(), 'Hozirgi tarifingiz: <b>FREE</b>') !== false
+    && strpos($fake->lastText(), '📢 10 kanal') !== false && strpos($fake->lastText(), '📢 30 kanal') !== false && strpos($fake->lastText(), '195⭐</b> / oy') !== false && strpos($fake->lastText(), '🔥') !== false && strpos($fake->lastText(), '12 oylikda') !== false);
 $press($U, 'pl:t:ultra');
-T::check('ULTRA muddatlari: narx va tejam', strpos($fake->lastText(), '1180⭐') !== false && strpos($fake->lastText(), 'tejam 16%') !== false
+T::check('ULTRA muddatlari: narx va tejam', strpos($fake->lastText(), '1180⭐') !== false && strpos($fake->lastText(), '−16%') !== false
     && strpos($mk($fake->of('editMessageText')[0] ?? []), 'pl:b:u1y') !== false);
 $press($U, 'pl:b:3m');
 $inv = $fake->of('sendInvoice')[0] ?? [];

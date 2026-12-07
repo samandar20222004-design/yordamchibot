@@ -25,6 +25,23 @@ final class Keyboards
         return ['keyboard' => $rows, 'resize_keyboard' => true, 'is_persistent' => true];
     }
 
+    /** Bosh menyu (inline): «🏠 Bosh menyu» bosilganda xabar shu ko'rinishga tahrirlanadi. */
+    public static function homeInline(string $lang, bool $admin, bool $ai = false): array
+    {
+        $b = static fn (string $k, string $cb) => self::btn(I18n::t($k, $lang), $cb);
+        $all = [$b('btn_create_content', 'p:new')];
+        if ($ai) {
+            $all[] = $b('btn_ai_post', 'm:ai');
+        }
+        array_push($all, $b('btn_my_channels', 'ch:list'), $b('btn_scheduled', 'q:list'), $b('btn_statistics', 'st:show'), $b('btn_settings', 'set:show'));
+        $rows = array_chunk($all, 2);
+        $rows[] = [$b('btn_plans', 'pl:show')];
+        if ($admin) {
+            $rows[] = [$b('btn_admin', 'a:stats')];
+        }
+        return self::inline($rows);
+    }
+
     /** Pastki navigatsiya qatori: [◀️ Orqaga] [🏠 Menyu] (orqaga bo'lmasa faqat menyu). */
     public static function navRow(string $lang, ?string $back = null): array
     {

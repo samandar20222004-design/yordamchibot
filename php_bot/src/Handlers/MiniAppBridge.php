@@ -158,14 +158,17 @@ final class MiniAppBridge
         };
 
         $app->tg = new Telegram('x', 'https://x', $transport);
+        $app->bridgeMode = true;
         try {
             (new Router($app))->handle($update);
         } catch (\Throwable $e) {
+            $app->bridgeMode = false;
             $app->tg = $real;
             $app->log('miniapp bridge: ' . $e->getMessage());
             return [500, ['ok' => false, 'error' => 'server']];
         }
         $app->tg = $real;
+        $app->bridgeMode = false;
         $state = $app->states->get($uid);
         // tahrirlar va xabarlar ichidan oxirgisi asosiy ekran (oldingilari — bildirishnoma kabi)
         return [200, ['ok' => true, 'screens' => $screens, 'menu' => $menu, 'bot_link' => $botLink, 'bot_kind' => $botKind, 'state' => $state['state'] ?? null]];

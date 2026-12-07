@@ -29,6 +29,8 @@ final class MiniAppApi
     public const UPLOAD_MAX = 10485760; // 10 MB
 
     /** @return array{0:int,1:array} */
+    private const SCALAR_KEYS = ['q', 'text', 'reactions', 'country', 'name', 'code', 'tier', 'cat', 'category', 'time', 'act'];
+
     public static function handle(App $app, string $action, array $in, string $initData, ?array $file = null): array
     {
         $user = self::verify($initData, $app->config->str('bot_token'), $app->now()->getTimestamp());
@@ -39,6 +41,11 @@ final class MiniAppApi
         $name = trim(((string) ($user['first_name'] ?? '')) . ' ' . ((string) ($user['last_name'] ?? '')));
         $saved = $app->users->upsert($uid, (string) ($user['username'] ?? ''), $name, I18n::detect($user['language_code'] ?? null));
         $ctx = new Ctx($app, $uid, $uid, I18n::norm($saved['lang']), (string) ($user['first_name'] ?? ''), null, null);
+        foreach (self::SCALAR_KEYS as $k) {
+            if (isset($in[$k]) && !is_scalar($in[$k])) {
+                $in[$k] = ''; // buzilgan so'rov: «Array to string» ogohlantirishi o'rniga oddiy validatsiya xatosi
+            }
+        }
         try {
             switch ($action) {
                 case 'me':

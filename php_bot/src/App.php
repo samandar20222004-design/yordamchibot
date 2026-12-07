@@ -37,6 +37,8 @@ final class App
     public Config $config;
     public Db $db;
     public Telegram $tg;
+    /** Mini App «ko'prigi» ichida ishlayaptimi (bosh menyu oqim tugashi belgisi sifatida yuboriladi, tahrirlanmaydi). */
+    public bool $bridgeMode = false;
     public Users $users;
     public States $states;
     public Channels $channels;

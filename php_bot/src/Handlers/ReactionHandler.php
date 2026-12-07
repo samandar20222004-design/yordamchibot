@@ -21,7 +21,10 @@ final class ReactionHandler
         $row = ($chat !== 0 && $mid > 0) ? $app->messages->find($chat, $mid) : null;
         $list = $row ? PostRender::reactionList($row['reactions']) : [];
         if ($uid <= 0 || !isset($list[$idx])) {
-            $app->tg->answerCallback($id); // preview yoki eski xabar — jim
+            // preview (shaxsiy chat) — «kanalda ishlaydi» degan qisqa izoh; eski kanal xabari — jim
+            $private = ($cq['message']['chat']['type'] ?? '') === 'private';
+            $lang = $private ? \PostAssist\I18n::norm(($app->users->get($uid)['lang'] ?? null) ?: 'uz') : 'uz';
+            $app->tg->answerCallback($id, $private ? \PostAssist\I18n::t('rx_preview', $lang) : '');
             return;
         }
         $r = $app->messages->vote($chat, $mid, $uid, $idx, $app->nowSql());

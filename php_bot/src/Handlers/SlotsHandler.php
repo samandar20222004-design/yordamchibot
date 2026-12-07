@@ -31,7 +31,7 @@ final class SlotsHandler
             $mins = Slots::decode($c['slots'] ?? null);
             $rows[] = [Keyboards::btn('🕘 ' . mb_substr((string) ($c['title'] ?: $c['channel_id']), 0, 28) . ($mins ? ' (' . count($mins) . ')' : ''), 'ch:sl:' . (int) $c['id'])];
         }
-        $rows[] = [Keyboards::btn($ctx->t('btn_back'), 'ch:list')];
+        $rows[] = Keyboards::navRow($ctx->lang, 'ch:list');
         $ctx->reply($ctx->t('sl_pick'), Keyboards::inline($rows));
     }
 

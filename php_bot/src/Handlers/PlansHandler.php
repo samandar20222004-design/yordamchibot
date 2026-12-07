@@ -37,7 +37,15 @@ final class PlansHandler
             return Plans::aiDaily($t, $app->config);
         };
         $card = CardHandler::enabled($app);
+        $cat = Plans::catalog($app->config);
+        $uzs = Plans::uzs($app->config);
+        $price = static function (string $p) use ($ctx, $cat, $uzs, $card): string {
+            $s = $cat[$p . '1m']['stars'] . '⭐';
+            return $ctx->t('plans_price', ['price' => $card ? Plans::fmtUzs($uzs[$p . '1m']) . ' ' . $ctx->t('som') . ' · ' . $s : $s]);
+        };
+        $pct = max(Plans::discount($cat['1y']['stars'], $cat['1m']['stars'], 12), Plans::discount($cat['u1y']['stars'], $cat['u1m']['stars'], 12));
         $text = $ctx->t('plans_title', [
+            'pro_price' => $price(''), 'ultra_price' => $price('u'), 'badge' => $pct > 0 ? $ctx->t('plans_badge', ['pct' => $pct]) : '',
             'plan' => Plans::NAMES[$tier], 'until' => $until,
             'free_ch' => $lim('free', 'channels'), 'free_q' => $lim('free', 'queue'), 'free_ai' => $ai('free'),
             'pro_ch' => $lim('pro', 'channels'), 'pro_q' => $lim('pro', 'queue'), 'pro_ai' => $ai('pro'),
@@ -71,8 +79,8 @@ final class PlansHandler
             $p = $cat[$prefix . $period];
             $pct = Plans::discount($p['stars'], $monthly, $months);
             $label = $ctx->t('period_' . $period);
-            $lines[] = '• ' . $label . ': <b>' . $p['stars'] . '⭐</b>' . ($pct > 0 ? $ctx->t('plan_save', ['pct' => $pct]) : '');
-            $rows[] = Keyboards::btn(self::periodButton($label, $p['stars']), 'pl:b:' . $p['key']);
+            $lines[] = '• ' . $label . ': <b>' . $p['stars'] . '⭐</b>' . ($pct > 0 ? $ctx->t('plan_save', ['pct' => $pct]) : '') . ($period === '1y' && $pct > 0 ? $ctx->t('plan_best') : '');
+            $rows[] = Keyboards::btn(self::periodButton($label, $p['stars']) . ($pct > 0 ? ' · −' . $pct . '%' : ''), 'pl:b:' . $p['key']);
         }
         $rows = array_chunk($rows, 2);
         $rows[] = Keyboards::navRow($ctx->lang, 'pl:show');

@@ -27,8 +27,10 @@ $press($W, 'set:show');
 T::check('«Orqaga»: holat tozalanadi, sozlamalar qaytadi', $app->states->get($W) === null && strpos($fake->lastText(), 'Sozlamalar') !== false);
 $app->states->set($W, 'post_btn', ['draft' => ['type' => 'text', 'text' => 'x', 'file_id' => null]]);
 $press($W, 'm:home');
-T::check('«Menyu»: holat tozalanadi, bosh menyu', $app->states->get($W) === null && strpos($fake->lastText(), 'Kerakli bo\'limni') !== false
-    && isset($fake->of('sendMessage')[0]['reply_markup']));
+T::check('«Bosh menyu»: holat tozalanadi, shu xabar bosh menyuga tahrirlanadi (yangi xabar yo\'q)', $app->states->get($W) === null && strpos($fake->lastText(), 'Kerakli bo\'limni') !== false
+    && count($fake->of('sendMessage')) === 0 && strpos($kbOf(), 'p:new') !== false && strpos($kbOf(), 'pl:show') !== false);
+$press($W, 'm:ai');
+T::check('bosh menyu: «AI post» tugmasi javob beradi', count($fake->of('sendMessage', 'editMessageText')) > 0);
 $press($W, 'p:new');
 T::eq('«Yangi post» tugmasi post yaratishni boshlaydi', $app->states->get($W)['state'] ?? null, 'post_content');
 $text($W, '/cancel');

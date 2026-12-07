@@ -30,6 +30,12 @@ final class StartHandler
     {
         $ctx->app->states->clear($ctx->userId);
         $name = Html::e($ctx->firstName !== '' ? $ctx->firstName : 'do\'st');
+        if (isset($ctx->callback['message']['text']) && !$ctx->app->bridgeMode) {
+            // inline «🏠 Bosh menyu»: chat yangi xabar bilan to'lmasin — shu xabar bosh menyuga aylanadi (pastki klaviatura joyida qoladi)
+            $app = $ctx->app;
+            $ctx->edit($ctx->t('start_hello', ['name' => $name]), Keyboards::homeInline($ctx->lang, $app->isAdmin($ctx->userId), $app->ai->enabled()));
+            return;
+        }
         $ctx->replyMenu($ctx->t('start_hello', ['name' => $name]));
     }
 }

@@ -65,12 +65,38 @@ final class Router
             PlansHandler::preCheckout($this->app, $update['pre_checkout_query']);
             return;
         }
-        if (isset($update['callback_query'])) {
-            $this->callback($update['callback_query']);
+        try {
+            if (isset($update['callback_query'])) {
+                $this->callback($update['callback_query']);
+                return;
+            }
+            if (isset($update['message'])) {
+                $this->message($update['message']);
+            }
+        } catch (\Throwable $e) {
+            $this->failed($update, $e);
+        }
+    }
+
+    /**
+     * Kutilmagan xato: foydalanuvchi «qotib qolgan» botni ko'rmasin — qisqa izoh + bosh menyu tugmasi yuboriladi.
+     * Tafsilot faqat logga yoziladi.
+     */
+    private function failed(array $update, \Throwable $e): void
+    {
+        $this->app->log('xato (update ' . (int) ($update['update_id'] ?? 0) . '): ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
+        $src = $update['callback_query'] ?? $update['message'] ?? [];
+        $chat = $src['message']['chat'] ?? $src['chat'] ?? [];
+        $uid = (int) ($src['from']['id'] ?? 0);
+        if ($uid <= 0 || ($chat['type'] ?? '') !== 'private' || (int) ($chat['id'] ?? 0) !== $uid) {
             return;
         }
-        if (isset($update['message'])) {
-            $this->message($update['message']);
+        try {
+            $user = $this->app->users->get($uid); // holat saqlanadi (masalan, yig'ilayotgan albom); «🏠 Bosh menyu» uni tozalaydi
+            $lang = I18n::norm($user['lang'] ?? I18n::detect($src['from']['language_code'] ?? null));
+            $this->app->tg->sendMessage($uid, I18n::t('err_generic', $lang), Keyboards::nav($lang));
+        } catch (\Throwable $e2) {
+            $this->app->log('xato javobi yuborilmadi: ' . $e2->getMessage());
         }
     }
 
@@ -510,6 +536,9 @@ final class Router
             SettingsHandler::setLang($ctx, $m[1]);
         } elseif ($data === 'm:home') {
             StartHandler::home($ctx);
+        } elseif ($data === 'm:ai') {
+            $this->app->states->clear($ctx->userId);
+            AiHandler::start($ctx);
         } elseif ($data === 'set:show') {
             $this->app->states->clear($ctx->userId);
             SettingsHandler::show($ctx, true);
@@ -777,6 +806,9 @@ final class Router
             QueueHandler::quickTime($ctx, (int) $m[1], $m[2]);
         } elseif (preg_match('/^q:cp:(\d{1,10})$/', $data, $m)) {
             QueueHandler::duplicate($ctx, (int) $m[1]);
+        } else {
+            // eski versiyadagi yoki buzilgan tugma: jim qolmasin
+            $ctx->reply($ctx->t('stale_button'), Keyboards::nav($ctx->lang));
         }
     }
 }

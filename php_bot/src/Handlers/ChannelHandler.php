@@ -32,7 +32,7 @@ final class ChannelHandler
     public static function askAdd(Ctx $ctx): void
     {
         $ctx->app->states->set($ctx->userId, 'ch_wait');
-        $ctx->reply($ctx->t('ch_add_howto'), Keyboards::inline([[Keyboards::btn($ctx->t('btn_back'), 'ch:list')]]));
+        $ctx->reply($ctx->t('ch_add_howto'), Keyboards::nav($ctx->lang, 'ch:list'));
     }
 
     /** Forward qilingan post yoki @username / t.me havola / -100... ID dan kanal. */
