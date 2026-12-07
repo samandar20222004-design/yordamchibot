@@ -295,14 +295,53 @@ T::check('gemini: javob olinadi, «thought» qismi tashlanadi, kalit sarlavhada 
     && in_array('x-goog-api-key: G', $aiCalls[0][1], true) && strpos($aiCalls[0][0], 'G') === false
     && ($aiCalls[0][2]['systemInstruction']['parts'][0]['text'] ?? '') === 'SYS');
 $aiCalls = [];
-$aiQueue = [[503, 'overloaded'], [503, 'overloaded'], [200, '{"choices":[]}'], $oai('OpenRouter javobi')];
+$aiQueue = [[503, 'overloaded'], [200, '{"choices":[]}'], $oai('OpenRouter javobi')];
 $r = $ai2->generate('S', 'P', 1000);
-T::check('gemini 503 (bir marta qayta urinildi), groq bo\'sh -> openrouter (Bearer kalit)', $r['ok'] && $r['provider'] === 'openrouter' && count($aiCalls) === 4
-    && strpos($aiCalls[1][0], 'googleapis') !== false && in_array('Authorization: Bearer O', $aiCalls[3][1], true) && ($aiCalls[3][2]['messages'][0]['role'] ?? '') === 'system');
+T::check('gemini 503 (zaxira bor — qayta kutmaydi), groq bo\'sh -> openrouter (Bearer kalit)', $r['ok'] && $r['provider'] === 'openrouter' && count($aiCalls) === 3
+    && strpos($aiCalls[0][0], 'googleapis') !== false && in_array('Authorization: Bearer O', $aiCalls[2][1], true) && ($aiCalls[2][2]['messages'][0]['role'] ?? '') === 'system');
 $aiCalls = [];
+$aiG = new Ai(new PostAssist\Config(['gemini_api_key' => 'G']), $aiT);
 $aiQueue = [[503, 'overloaded'], $gem('Ikkinchi urinishda')];
-$r = $ai2->generate('S', 'P', 1000);
-T::check('gemini 503 → 2 soniyadan keyin qayta → javob (Groq\'ga o\'tmaydi)', $r['ok'] && $r['provider'] === 'gemini' && $r['text'] === 'Ikkinchi urinishda' && count($aiCalls) === 2);
+$r = $aiG->generate('S', 'P', 1000);
+T::check('faqat Gemini: 503 → 2 soniyadan keyin qayta → javob', $r['ok'] && $r['provider'] === 'gemini' && $r['text'] === 'Ikkinchi urinishda' && count($aiCalls) === 2);
+// Sovutish: band/sekin Gemini 10 daqiqa (kvota — 30) matnda oxiriga suriladi; muvaffaqiyatda belgi olinadi
+$kv = [];
+$tNow = 1000000;
+$aiS = new Ai(new PostAssist\Config(['gemini_api_key' => 'G', 'groq_api_key' => 'Q']), $aiT);
+$aiS->store = static function (string $k, ?string $v = null) use (&$kv): ?string {
+    if ($v !== null) {
+        $kv[$k] = $v;
+    }
+    return $kv[$k] ?? null;
+};
+$aiS->clock = static function () use (&$tNow): int {
+    return $tNow;
+};
+$aiCalls = [];
+$aiQueue = [[0, ''], $oai('Groq 1')];
+$r = $aiS->generate('S', 'P', 1000);
+T::check('Gemini vaqt tugadi → Groq; Gemini 600 s sovutildi', $r['provider'] === 'groq' && (int) ($kv['ai_cool_gemini'] ?? 0) === $tNow + 600);
+$aiCalls = [];
+$aiQueue = [$oai('Groq 2')];
+$r = $aiS->generate('S', 'P', 1000);
+T::check('sovutish paytida: birinchi Groq (Gemini so\'ralmaydi)', $r['provider'] === 'groq' && count($aiCalls) === 1 && strpos($aiCalls[0][0], 'groq.com') !== false);
+$aiCalls = [];
+$aiQueue = [[500, ''], $gem('Gemini zaxirada')];
+$r = $aiS->generate('S', 'P', 1000);
+T::check('sovutishda Groq ham ishlamasa — Gemini baribir sinaladi va belgi olinadi', $r['provider'] === 'gemini' && ($kv['ai_cool_gemini'] ?? '') === '0');
+$aiCalls = [];
+$aiQueue = [[429, json_encode(['error' => ['message' => 'You exceeded your current quota']])], $oai('Groq 3')];
+$r = $aiS->generate('S', 'P', 1000);
+T::check('kvota tugagan (429 quota) — 30 daqiqa sovutish, qayta urinilmaydi', $r['provider'] === 'groq' && count($aiCalls) === 2 && (int) $kv['ai_cool_gemini'] === $tNow + 1800);
+$tNow += 1801;
+$aiCalls = [];
+$aiQueue = [$gem('Yana Gemini')];
+$r = $aiS->generate('S', 'P', 1000);
+T::check('muddat o\'tgach Gemini yana birinchi', $r['provider'] === 'gemini' && count($aiCalls) === 1);
+$aiCalls = [];
+$aiQueue = [[400, json_encode(['error' => ['message' => 'API key not valid']])], $oai('Groq 4')];
+$aiS->generate('S', 'P', 1000);
+T::check('kalit xatosi (400) — sovutilmaydi', (string) ($kv['ai_cool_gemini'] ?? '0') === '0');
 $aiCalls = [];
 $aiQueue = [[400, json_encode(['error' => ['message' => 'Invalid argument']])], $oai('Groq')];
 $r = $ai2->generate('S', 'P', 1000);

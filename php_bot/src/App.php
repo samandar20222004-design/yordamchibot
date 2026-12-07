@@ -126,6 +126,9 @@ final class App
                 return null;
             }
         };
+        $this->ai->clock = function (): int {
+            return $this->now()->getTimestamp();
+        };
         $this->sleeper = static function (int $ms): void {
             usleep($ms * 1000);
         };
