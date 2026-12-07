@@ -25,6 +25,7 @@ use PostAssist\Handlers\QueueHandler;
 use PostAssist\Handlers\ReactionHandler;
 use PostAssist\Handlers\RssHandler;
 use PostAssist\Handlers\SentHandler;
+use PostAssist\Handlers\SlotsHandler;
 use PostAssist\Handlers\StatsHandler;
 use PostAssist\Handlers\TemplateHandler;
 use PostAssist\Handlers\SettingsHandler;
@@ -188,6 +189,9 @@ final class Router
                     return;
                 case 'post_time':
                     PostHandler::timeInput($ctx, $state);
+                    return;
+                case 'ch_slots':
+                    SlotsHandler::input($ctx, $state);
                     return;
                 case 'post_time2':
                     PostHandler::secondTimeInput($ctx, $state);
@@ -582,7 +586,7 @@ final class Router
             AiHandler::again($ctx);
         } elseif (preg_match('/^ai:s:(news|sales|fun|useful|short)$/', $data, $m)) {
             AiHandler::style($ctx, $m[1]);
-        } elseif (preg_match('/^ai:e:(improve|shorten|emoji|rewrite|tr_uz|tr_ru|tr_en)$/', $data, $m)) {
+        } elseif (preg_match('/^ai:e:(improve|shorten|emoji|rewrite|fix|tags|cta|tr_uz|tr_ru|tr_en)$/', $data, $m)) {
             AiHandler::edit($ctx, $m[1]);
         } elseif (preg_match('/^in:(post|ai|close)$/', $data, $m)) {
             AiHandler::intakeChoice($ctx, $m[1]);
@@ -645,6 +649,14 @@ final class Router
             ChannelHandler::askAdd($ctx);
         } elseif ($data === 'ch:list') {
             ChannelHandler::show($ctx, true);
+        } elseif ($data === 'ch:slb') {
+            SlotsHandler::backToPost($ctx);
+        } elseif ($data === 'ch:sl') {
+            SlotsHandler::pick($ctx);
+        } elseif (preg_match('/^ch:sl:(\d{1,10})$/', $data, $m)) {
+            SlotsHandler::ask($ctx, (int) $m[1]);
+        } elseif (preg_match('/^ch:slp:(\d{1,10}):([0-3])$/', $data, $m)) {
+            SlotsHandler::preset($ctx, (int) $m[1], $m[2]);
         } elseif (preg_match('/^ch:del:(\d{1,10})$/', $data, $m)) {
             ChannelHandler::askDelete($ctx, (int) $m[1]);
         } elseif (preg_match('/^ch:delok:(\d{1,10})$/', $data, $m)) {
@@ -667,7 +679,7 @@ final class Router
             SettingsHandler::setTimezone($ctx, $m[1]);
         } elseif (preg_match('/^tzc:([A-Z]{2})$/', $data, $m)) {
             SettingsHandler::countryZones($ctx, $m[1]);
-        } elseif (preg_match('/^t:(1h|today18|tom09)$/', $data, $m)) {
+        } elseif (preg_match('/^t:(1h|today18|tom09|slot)$/', $data, $m)) {
             PostHandler::quickTime($ctx, $m[1]);
         } elseif (preg_match('/^cm:(v|w|x|b):(\d{1,10})$/', $data, $m)) {
             if ($m[1] === 'v') {

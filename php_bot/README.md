@@ -90,6 +90,13 @@ Faqat Gemini rasm/ovozni tushunadi (Groq/OpenRouter — faqat matn). Fayl 5 MB g
 - `/sent`: kanalga chiqqan postni tahrirlash yoki kanaldan o'chirish.
 - Post yaratishda «⚙️ Qo'shimcha» → «📢 Yana kanallar»: bitta postni bir nechta kanalga birdan.
 
+## 🕘 Navbat soatlari
+
+«📢 Kanallarim» → «🕘 Navbat soatlari» → kanal → soatlarni yozing (masalan `09:00, 13:00, 19:00`) yoki tayyor variantni bosing.
+Keyin post yozib, vaqt tanlashda «📥 Navbatga» ni bosing — post shu kanalning keyingi bo'sh soatiga tushadi.
+Bot post chiqishidan bir soat oldin kanalda admin ekanini tekshiradi va muammo bo'lsa oldindan ogohlantiradi; cron 10 daqiqadan ko'p
+to'xtab qolsa adminlarga xabar keladi. Yangilashdan keyin `setup.php?key=CRON_KEY` ni bir marta oching (yangi ustunlar).
+
 ## 📝 Shablonlar va 📊 statistika
 
 - Post tayyorlab «⚙️ Qo'shimcha» → «💾 Shablon qilish». Keyin «✍️ Post yaratish» → «📝 Shablonlar» yoki `/templates`.

@@ -30,6 +30,12 @@ final class Channels
         return $this->db->one('SELECT * FROM channels WHERE id = ? AND user_id = ? AND is_active = 1', [$id, $userId]);
     }
 
+    /** 🕘 Navbat soatlari (kun boshidan daqiqalar, vergul bilan; null — o'chiq). */
+    public function setSlots(int $id, ?string $csv): void
+    {
+        $this->db->exec('UPDATE channels SET slots = ? WHERE id = ?', [$csv, $id]);
+    }
+
     public function byChannelId(int $channelId): ?array
     {
         return $this->db->one('SELECT * FROM channels WHERE channel_id = ?', [$channelId]);

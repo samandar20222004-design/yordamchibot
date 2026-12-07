@@ -48,6 +48,9 @@ final class Scheduler
             if ($last !== '' && strtotime($last . ' UTC') > $this->app->now()->getTimestamp() - 120) {
                 return false; // cron ishlayapti
             }
+            if ($last !== '') {
+                $this->cronStaleAlert((int) floor(($this->app->now()->getTimestamp() - (int) strtotime($last . ' UTC')) / 60));
+            }
             $nowSql = $this->app->nowSql();
             // daqiqasiga bir marta (atomik: faqat bitta so'rov «yutadi»)
             $db->exec("INSERT IGNORE INTO bot_settings (k, v, updated_at) VALUES ('webhook_tick', '', ?)", [$nowSql]);
@@ -118,6 +121,9 @@ final class Scheduler
                 },
                 'haftalik hisobot' => function () use ($deadline): void {
                     \PostAssist\Handlers\StatsHandler::weekly($this->app, $deadline);
+                },
+                'kanal huquqi' => function (): void {
+                    $this->rightsPreflight();
                 },
                 'tozalash' => function (): void {
                     $this->cleanup();
@@ -216,6 +222,81 @@ final class Scheduler
             'next' => $nextSql !== null ? TimeParser::show($nextSql, $tz) : '',
             'reason' => $reason !== '' ? I18n::t($reason, $lang) : '',
         ]));
+    }
+
+    /**
+     * Cron 10 daqiqadan ko'p ishlamasa (avval ishlagan bo'lsa) — adminlarga ogohlantirish, 6 soatda bir marta.
+     * Zaxira (webhook) faqat kimdir botga yozganda ishlaydi, shuning uchun bu holat postlar kechikishiga olib keladi.
+     */
+    public function cronStaleAlert(int $minutes): bool
+    {
+        if ($minutes < 10) {
+            return false;
+        }
+        $db = $this->app->db;
+        $nowSql = $this->app->nowSql();
+        $db->exec("INSERT IGNORE INTO bot_settings (k, v, updated_at) VALUES ('cron_alert', '', ?)", [$nowSql]);
+        if ($db->exec("UPDATE bot_settings SET v = ?, updated_at = ? WHERE k = 'cron_alert' AND (v = '' OR v <= ? - INTERVAL 6 HOUR)", [$nowSql, $nowSql, $nowSql]) === 0) {
+            return false;
+        }
+        foreach ($this->app->config->adminIds() as $admin) {
+            $lang = I18n::norm((string) ($this->app->users->get($admin)['lang'] ?? 'uz'));
+            $this->app->tg->sendMessage($admin, I18n::t('cron_stale', $lang, ['min' => $minutes]));
+        }
+        $this->app->log("cron {$minutes} daqiqadan beri ishlamayapti — adminlarga xabar berildi");
+        return true;
+    }
+
+    /**
+     * Oldindan tekshiruv: keyingi 60 daqiqada post chiqadigan kanallarda bot hali ham admin va post joylay oladimi.
+     * Yo'q bo'lsa egasiga OLDINDAN xabar (kanal bo'yicha 6 soatda bir marta) — post vaqti kelganda emas.
+     * 10 daqiqada bir marta, ko'pi bilan 10 kanal. Telegram vaqtincha javob bermasa — jim.
+     * @return int ogohlantirilgan kanallar
+     */
+    public function rightsPreflight(): int
+    {
+        $app = $this->app;
+        $db = $app->db;
+        $nowSql = $app->nowSql();
+        $db->exec("INSERT IGNORE INTO bot_settings (k, v, updated_at) VALUES ('rights_tick', '', ?)", [$nowSql]);
+        if ($db->exec("UPDATE bot_settings SET v = ?, updated_at = ? WHERE k = 'rights_tick' AND (v = '' OR v <= ? - INTERVAL 10 MINUTE)", [$nowSql, $nowSql, $nowSql]) === 0) {
+            return 0;
+        }
+        $soon = $app->now()->modify('+60 minutes')->format('Y-m-d H:i:s');
+        $rows = $db->all("SELECT c.id, c.user_id, c.channel_id, c.title, COUNT(*) AS n, MIN(p.scheduled_time) AS first_time
+            FROM scheduled_posts p JOIN channels c ON c.channel_id = p.channel_id AND c.is_active = 1
+            WHERE p.status = 'pending' AND p.scheduled_time <= ?
+              AND (c.rights_warned_at IS NULL OR c.rights_warned_at < ? - INTERVAL 6 HOUR)
+            GROUP BY c.id, c.user_id, c.channel_id, c.title ORDER BY first_time LIMIT 10", [$soon, $nowSql]);
+        $botId = \PostAssist\Handlers\ChannelHandler::botId($app);
+        $warned = 0;
+        foreach ($rows as $c) {
+            $r = $app->tg->call('getChatMember', ['chat_id' => (int) $c['channel_id'], 'user_id' => $botId]);
+            if (empty($r['ok'])) {
+                if (Telegram::isTemporary($r)) {
+                    continue;
+                }
+                $reason = 'rw_gone';
+            } else {
+                $m = $r['result'] ?? [];
+                $status = (string) ($m['status'] ?? '');
+                if ($status === 'creator' || ($status === 'administrator' && !empty($m['can_post_messages']))) {
+                    continue; // hammasi joyida
+                }
+                $reason = $status === 'administrator' ? 'rw_no_post' : 'rw_not_admin';
+            }
+            $owner = (int) $c['user_id'];
+            $lang = I18n::norm((string) ($app->users->get($owner)['lang'] ?? 'uz'));
+            $app->tg->sendMessage($owner, I18n::t('rw_warn', $lang, [
+                'channel' => Html::e((string) ($c['title'] ?: $c['channel_id'])),
+                'reason' => I18n::t($reason, $lang),
+                'n' => (int) $c['n'],
+                'when' => TimeParser::show((string) $c['first_time'], $app->tzFor($owner)),
+            ]));
+            $db->exec('UPDATE channels SET rights_warned_at = ? WHERE id = ?', [$nowSql, (int) $c['id']]);
+            $warned++;
+        }
+        return $warned;
     }
 
     /** Muddati kelgan avto-o'chiriladigan postlar (24 soatlik e'lon va h.k.). @return int o'chirilganlar */

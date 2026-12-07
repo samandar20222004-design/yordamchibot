@@ -444,3 +444,4 @@ require __DIR__ . '/CountriesTest.php';
 require __DIR__ . '/LookTest.php';
 require __DIR__ . '/UxTest.php';
 require __DIR__ . '/FeedbackTest.php';
+require __DIR__ . '/NavbatTest.php';

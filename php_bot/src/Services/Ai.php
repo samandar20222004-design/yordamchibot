@@ -16,7 +16,7 @@ use PostAssist\Html;
 final class Ai
 {
     public const STYLES = ['news', 'sales', 'fun', 'useful', 'short'];
-    public const EDITS = ['improve', 'shorten', 'emoji', 'rewrite', 'tr_uz', 'tr_ru', 'tr_en'];
+    public const EDITS = ['improve', 'shorten', 'emoji', 'rewrite', 'fix', 'tags', 'cta', 'tr_uz', 'tr_ru', 'tr_en'];
     private const LANG_NAMES = ['uz' => "o'zbek (lotin yozuvida)", 'ru' => 'rus', 'en' => 'ingliz'];
 
     private Config $config;
@@ -318,6 +318,9 @@ final class Ai
             'shorten' => "Matnni taxminan ikki baravar qisqartir, asosiy fikrlar va barcha faktlar qolsin.",
             'emoji' => "Matnga mos joylarda me'yorida emoji qo'sh, so'zlarini o'zgartirma.",
             'rewrite' => "Matnni butunlay boshqacha so'zlar bilan qayta yoz, ma'nosi va faktlari bir xil qolsin.",
+            'fix' => "Faqat imlo, tinish belgisi va grammatik xatolarni tuzat. So'zlar, uslub, tartib, formatlash va emoji o'zgarmasin; xato bo'lmasa matnni aynan qaytar.",
+            'tags' => "Matnni o'zgartirmasdan qaytar va oxiriga yangi qatordan mavzuga mos 3–5 ta heshteg qo'sh (#soz ko'rinishida, matn tilida, bo'shliqsiz). Matnda heshteglar bo'lsa, takrorlama.",
+            'cta' => "Matnni o'zgartirmasdan qaytar va oxiriga bitta qisqa, tabiiy chaqiriq (CTA) gap qo'sh: izoh yozish, ulashish yoki kanalga obuna bo'lishga undovchi. Yolg'on va'da, havola va telefon raqami o'ylab topma.",
             'tr_uz' => "Matnni o'zbek tiliga (lotin yozuvida) tarjima qil, formatlash va emoji saqlansin.",
             'tr_ru' => "Matnni rus tiliga tarjima qil, formatlash va emoji saqlansin.",
             'tr_en' => "Matnni ingliz tiliga tarjima qil, formatlash va emoji saqlansin.",

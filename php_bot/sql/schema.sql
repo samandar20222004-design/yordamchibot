@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS channels (
     username VARCHAR(64) NULL,
     is_active TINYINT(1) NOT NULL DEFAULT 1,
     created_at DATETIME NOT NULL,
+    slots VARCHAR(120) NULL,
+    rights_warned_at DATETIME NULL,
     UNIQUE KEY uq_channels_channel (channel_id),
     KEY idx_channels_user (user_id, is_active)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

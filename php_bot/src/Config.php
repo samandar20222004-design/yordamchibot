@@ -40,6 +40,12 @@ final class Config
         return (int) ($this->v[$key] ?? 0);
     }
 
+    /** @return int[] */
+    public function adminIds(): array
+    {
+        return $this->v['admin_ids'];
+    }
+
     public function isAdmin(int $userId): bool
     {
         return in_array($userId, $this->v['admin_ids'], true);

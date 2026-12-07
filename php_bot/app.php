@@ -471,6 +471,7 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
           <select id="ai-edit"><option value="" data-t="ma_ai_edit"></option>
             <option value="improve" data-t="ma_aie_improve"></option><option value="shorten" data-t="ma_aie_shorten"></option>
             <option value="emoji" data-t="ma_aie_emoji"></option><option value="rewrite" data-t="ma_aie_rewrite"></option>
+            <option value="fix" data-t="ma_aie_fix"></option><option value="tags" data-t="ma_aie_tags"></option><option value="cta" data-t="ma_aie_cta"></option>
             <option value="tr_uz">🇺🇿 UZ</option><option value="tr_ru">🇷🇺 RU</option><option value="tr_en">🇬🇧 EN</option></select>
         </div>
       </div>
