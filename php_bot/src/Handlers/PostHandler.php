@@ -510,10 +510,39 @@ final class PostHandler
         if ($st === null) {
             return;
         }
+        if ($code === 'slot') {
+            self::toNextSlot($ctx, $st);
+            return;
+        }
         $utc = TimeParser::quick($code, $ctx->tz(), $ctx->app->now());
         if ($utc !== null) {
             self::schedule($ctx, $st['data'], $utc, $st['state']);
         }
+    }
+
+    /** 📥 Navbatga: asosiy kanalning keyingi bo'sh soatiga (🕘 Navbat soatlari). Soatlar sozlanmagan bo'lsa — sozlashga taklif. */
+    private static function toNextSlot(Ctx $ctx, array $st): void
+    {
+        $ch = $ctx->app->channels->getOwned($ctx->ownerId(), (int) ($st['data']['channel'] ?? 0));
+        if ($ch === null) {
+            $ctx->app->states->clear($ctx->userId);
+            $ctx->replyMenu($ctx->t('draft_expired'));
+            return;
+        }
+        $mins = \PostAssist\Services\Slots::decode($ch['slots'] ?? null);
+        if (!$mins) {
+            $ctx->reply($ctx->t('sl_not_set'), Keyboards::inline([
+                [Keyboards::btn($ctx->t('btn_slots'), 'ch:sl:' . (int) $ch['id'])],
+                [Keyboards::btn($ctx->t('btn_back'), 'p:time')],
+            ]));
+            return;
+        }
+        $utc = \PostAssist\Services\Slots::next($ctx->app->db, (int) $ch['channel_id'], $mins, $ctx->tz(), $ctx->app->now());
+        if ($utc === null) {
+            $ctx->reply($ctx->t('sl_full'));
+            return;
+        }
+        self::schedule($ctx, $st['data'], $utc, $st['state']);
     }
 
     private static function schedule(Ctx $ctx, array $data, DateTimeImmutable $utc, string $stateName): void

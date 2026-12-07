@@ -16,7 +16,7 @@ use PostAssist\Html;
 final class Ai
 {
     public const STYLES = ['news', 'sales', 'fun', 'useful', 'short'];
-    public const EDITS = ['improve', 'shorten', 'emoji', 'rewrite', 'tr_uz', 'tr_ru', 'tr_en'];
+    public const EDITS = ['improve', 'shorten', 'emoji', 'rewrite', 'fix', 'tags', 'cta', 'tr_uz', 'tr_ru', 'tr_en'];
     private const LANG_NAMES = ['uz' => "o'zbek (lotin yozuvida)", 'ru' => 'rus', 'en' => 'ingliz'];
 
     private Config $config;
@@ -40,6 +40,15 @@ final class Ai
     public $sleeper;
     /** Testlar: haqiqiy kutishsiz (tests/run.php yoqadi). */
     public static bool $noSleep = false;
+    /** Gemini band/sekin bo'lsa, shu muddat matnli so'rovlarda oxirgi navbatga suriladi (soniya). Kvota (429) — uzoqroq. */
+    public const COOL_BUSY = 600;
+    public const COOL_QUOTA = 1800;
+    /** Zaxira provayder bo'lsa — kutish chegarasi (soniya); zaxirasiz yoki rasm/ovoz — to'liq. */
+    public const TIMEOUT_WITH_BACKUP = 12;
+    public const TIMEOUT_FULL = 25;
+    private int $timeout = self::TIMEOUT_FULL;
+    /** @var callable|null fn(): int — hozirgi vaqt (unix), testlar uchun */
+    public $clock;
 
     public function __construct(Config $config, ?callable $transport = null)
     {
@@ -309,6 +318,9 @@ final class Ai
             'shorten' => "Matnni taxminan ikki baravar qisqartir, asosiy fikrlar va barcha faktlar qolsin.",
             'emoji' => "Matnga mos joylarda me'yorida emoji qo'sh, so'zlarini o'zgartirma.",
             'rewrite' => "Matnni butunlay boshqacha so'zlar bilan qayta yoz, ma'nosi va faktlari bir xil qolsin.",
+            'fix' => "Faqat imlo, tinish belgisi va grammatik xatolarni tuzat. So'zlar, uslub, tartib, formatlash va emoji o'zgarmasin; xato bo'lmasa matnni aynan qaytar.",
+            'tags' => "Matnni o'zgartirmasdan qaytar va oxiriga yangi qatordan mavzuga mos 3–5 ta heshteg qo'sh (#soz ko'rinishida, matn tilida, bo'shliqsiz). Matnda heshteglar bo'lsa, takrorlama.",
+            'cta' => "Matnni o'zgartirmasdan qaytar va oxiriga bitta qisqa, tabiiy chaqiriq (CTA) gap qo'sh: izoh yozish, ulashish yoki kanalga obuna bo'lishga undovchi. Yolg'on va'da, havola va telefon raqami o'ylab topma.",
             'tr_uz' => "Matnni o'zbek tiliga (lotin yozuvida) tarjima qil, formatlash va emoji saqlansin.",
             'tr_ru' => "Matnni rus tiliga tarjima qil, formatlash va emoji saqlansin.",
             'tr_en' => "Matnni ingliz tiliga tarjima qil, formatlash va emoji saqlansin.",
@@ -334,8 +346,41 @@ final class Ai
         if (!$providers) {
             return ['ok' => false, 'error' => 'disabled'];
         }
+        // Matnli so'rovda tanlangan provayder (standart Groq — tez, kuniga ~1000 so'rov) birinchi; Gemini rasm/ovoz uchun asosiy
+        if ($media === null && count($providers) > 1) {
+            $first = strtolower(trim((string) ($this->config->str('ai_text_first') ?: 'groq')));
+            $head = [];
+            $rest = [];
+            foreach ($providers as $p) { // usort PHP 7.4 da barqaror emas — qo'lda ajratamiz
+                if ($p['name'] === $first) {
+                    $head[] = $p;
+                } else {
+                    $rest[] = $p;
+                }
+            }
+            $providers = array_merge($head, $rest);
+        }
+        // Yaqinda band/sekin bo'lgan provayder matnli so'rovda oxiriga suriladi — foydalanuvchi bekorga kutmaydi
+        if ($media === null && count($providers) > 1) {
+            $ready = [];
+            $cooling = [];
+            foreach ($providers as $p) {
+                if ($this->coolingUntil($p['name']) > $this->nowTs()) {
+                    $cooling[] = $p;
+                } else {
+                    $ready[] = $p;
+                }
+            }
+            $providers = array_merge($ready, $cooling);
+        }
         foreach ($providers as $i => $p) {
-            $raw = $this->callProvider($p, $system, $prompt, $media);
+            $hasBackup = $i < count($providers) - 1;
+            $raw = $this->callProvider($p, $system, $prompt, $media, $hasBackup);
+            if ($raw !== null) {
+                $this->coolClear($p['name']);
+            } else {
+                $this->coolMark($p['name']);
+            }
             // zaxira Gemini modeli faqat boshqa yo'l qolmaganda (rasm/ovoz yoki oxirgi provayder) — matnda Groq tezroq
             if ($raw === null && $p['kind'] === 'gemini' && ($media !== null || $i === count($providers) - 1)) {
                 $raw = $this->tryGeminiFallback($p, $system, $prompt, $media);
@@ -370,8 +415,52 @@ final class Ai
         return Html::e(rtrim($part)) . '…';
     }
 
-    private function callProvider(array $p, string $system, string $prompt, ?array $media = null): ?string
+    /** Provayder qachongacha «sovutilmoqda» (unix vaqt; 0 — yo'q). Faqat saqlash bo'lsa (bot_settings) ishlaydi. */
+    public function coolingUntil(string $name): int
     {
+        if ($this->store === null) {
+            return 0;
+        }
+        try {
+            return (int) (($this->store)('ai_cool_' . $name) ?? 0);
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+
+    private function nowTs(): int
+    {
+        return $this->clock !== null ? (int) ($this->clock)() : time();
+    }
+
+    /** Vaqtinchalik xato (band, kvota, vaqt tugadi) — provayderni bir muddat chetga surish. Kalit/so'rov xatosi — yo'q. */
+    private function coolMark(string $name): void
+    {
+        $st = (string) ($this->lastStatus[$name] ?? '');
+        if ($this->store === null || !preg_match('/^(HTTP (429|5\d\d)|tarmoq)/', $st)) {
+            return;
+        }
+        $sec = preg_match('/^HTTP 429/', $st) && stripos($st, 'quota') !== false ? self::COOL_QUOTA : self::COOL_BUSY;
+        try {
+            ($this->store)('ai_cool_' . $name, (string) ($this->nowTs() + $sec));
+        } catch (\Throwable $e) {
+        }
+    }
+
+    private function coolClear(string $name): void
+    {
+        if ($this->coolingUntil($name) > 0) {
+            try {
+                ($this->store)('ai_cool_' . $name, '0');
+            } catch (\Throwable $e) {
+            }
+        }
+    }
+
+    private function callProvider(array $p, string $system, string $prompt, ?array $media = null, bool $hasBackup = false): ?string
+    {
+        // zaxira bor bo'lsa uzoq kutilmaydi: band provayderga qayta urinish o'rniga darhol keyingisiga
+        $this->timeout = $hasBackup ? self::TIMEOUT_WITH_BACKUP : self::TIMEOUT_FULL;
         if ($p['kind'] === 'gemini') {
             $gen = ['temperature' => 0.8, 'maxOutputTokens' => 2048];
             if (stripos($p['model'], 'flash') !== false) {
@@ -396,7 +485,7 @@ final class Ai
             $headers = ['Content-Type: application/json', 'Authorization: Bearer ' . $p['key']];
         }
         [$status, $resp] = $this->http($p['url'], $headers, (string) $body);
-        if (in_array($status, [429, 500, 502, 503, 504], true)) {
+        if (!$hasBackup && in_array($status, [429, 500, 502, 503, 504], true) && stripos($resp, 'quota') === false) {
             // provayder vaqtincha band (ko'p talab / kvota soniyasi) — 2 soniyadan keyin bir marta qayta
             ($this->sleeper)(2000);
             [$status, $resp] = $this->http($p['url'], $headers, (string) $body);
@@ -469,7 +558,7 @@ final class Ai
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_HTTPHEADER => $headers,
-            CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_TIMEOUT => 25,
+            CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_TIMEOUT => $this->timeout,
         ]);
         if ($body !== '') { // bo'sh tana — GET (modellar ro'yxati)
             curl_setopt($ch, CURLOPT_POST, true);

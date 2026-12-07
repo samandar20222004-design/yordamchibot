@@ -361,7 +361,7 @@ T::check('egasiga sabab bilan xabar', strpos($fake->texts(), 'admin emas') !== f
 
 // --- processing da qolib ketgan post tiklanadi
 $db->exec("INSERT INTO scheduled_posts (user_id, channel_id, post_type, text, scheduled_time, status, processing_started_at, created_at)
-    VALUES (?, ?, 'text', 'Qotgan', ?, 'processing', ?, ?)", [$U, $CH, $clock->format('Y-m-d H:i:s'), '2000-01-01 00:00:00', $clock->format('Y-m-d H:i:s')]);
+    VALUES (?, ?, 'text', 'Qotgan', ?, 'processing', ?, UTC_TIMESTAMP())", [$U, $CH, $clock->format('Y-m-d H:i:s'), '2000-01-01 00:00:00']);
 $db->exec("UPDATE scheduled_posts SET processing_started_at = UTC_TIMESTAMP() - INTERVAL 20 MINUTE WHERE text = 'Qotgan'");
 $fake->reset();
 $sched->run(5);
@@ -444,3 +444,4 @@ require __DIR__ . '/CountriesTest.php';
 require __DIR__ . '/LookTest.php';
 require __DIR__ . '/UxTest.php';
 require __DIR__ . '/FeedbackTest.php';
+require __DIR__ . '/NavbatTest.php';

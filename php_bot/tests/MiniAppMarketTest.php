@@ -82,3 +82,60 @@ $lim = $mcall($MAX, 'market_send', ['listing' => $mlid, 'text' => 'Reklama kerak
 T::check('kuniga 5 ta yangi so\'rov, 6-si rad', $sent === 5 && ($lim['error'] ?? '') === 'limit');
 $appSrc2 = (string) file_get_contents(__DIR__ . '/../app.php');
 T::check('app.php: Birja tabi va ?tab=market', strpos($appSrc2, 'data-go="market"') !== false && strpos($appSrc2, "'market', 'me'") !== false);
+
+// 💱 so'mdagi e'lon chet ellik ko'ruvchiga dollarda (rasmiy kurs, avto-yangilanadi)
+T::section('S2. Narx dollarda (chet ellik) va kurs');
+$FXN = 1000000;
+$fxStore = [];
+$fx = new PostAssist\Services\Fx(12700.0);
+$fx->store = static function (string $k, ?string $v = null) use (&$fxStore): ?string {
+    if ($v !== null) {
+        $fxStore[$k] = $v;
+    }
+    return $fxStore[$k] ?? null;
+};
+$fx->clock = static function () use (&$FXN): int {
+    return $FXN;
+};
+$fxCalls = 0;
+$fxBody = '[{"id":69,"Code":"840","Ccy":"USD","CcyNm_UZ":"AQSh dollari","Rate":"12 500.50","Date":"07.12.2026"}]';
+$fx->http = static function (string $url) use (&$fxCalls, &$fxBody): ?string {
+    $fxCalls++;
+    return $fxBody;
+};
+T::eq('kurs rasmiy manbadan olindi (bo\'shliqli son)', [$fx->rate(), $fxCalls], [12500.5, 1]);
+T::eq('12 soat ichida qayta so\'ralmaydi', [$fx->rate(), $fxCalls], [12500.5, 1]);
+$FXN += 13 * 3600;
+$fxBody = '[{"Rate":"12600"}]';
+T::eq('12 soatdan keyin o\'zi yangilanadi', [$fx->rate(), $fxCalls], [12600.0, 2]);
+$FXN += 13 * 3600 * 30; // oylar o'tdi, hatto yil almashdi
+$fxBody = '[{"Rate":"13100.25"}]';
+T::eq('yil almashganda ham yangilanadi', [$fx->rate(), $fxCalls], [13100.25, 3]);
+$FXN += 13 * 3600;
+$fxBody = 'xato';
+T::eq('manba ishlamasa — oxirgi kurs saqlanadi', $fx->rate(), 13100.25);
+$callsBefore = $fxCalls;
+$fx->rate();
+T::eq('xatodan keyin 30 daqiqa tarmoqqa chiqilmaydi', $fxCalls, $callsBefore);
+$fxBody = '[{"Rate":"99"}]';
+$FXN += 3600;
+T::eq('g\'alati kurs (99) rad etiladi', $fx->rate(), 13100.25);
+$fx2 = new PostAssist\Services\Fx(12700.0);
+$fx2->http = static function (): ?string {
+    return null;
+};
+T::eq('hech narsa yo\'q — config zaxira kursi', [$fx2->rate(), $fx2->toUsd(300000), $fx2->toUsd(10)], [12700.0, 24, 1]);
+
+$app->fx = $fx;
+$fxBody = '[{"Rate":"12500"}]';
+$FXN += 13 * 3600;
+$MAR = 9830; // rus tilida, tasdiqlanmagan
+$initRu = $mkInit(['id' => $MAR, 'first_name' => 'R', 'language_code' => 'ru'], $clock->getTimestamp() - 30, $token);
+$fake->reset();
+MiniAppApi::handle($app, 'me', [], $initRu);
+[, $rr] = MiniAppApi::handle($app, 'market', ['cat' => 'sport'], $initRu);
+T::check('chet ellik (ru): so\'mdagi 300 000 — «≈ $24»', ($rr['items'][0]['price'] ?? '') === '≈ $24');
+[, $ru2] = MiniAppApi::handle($app, 'market', ['cat' => 'auto'], $initRu);
+T::eq('dollardagi e\'lon o\'zgarishsiz', $ru2['items'][0]['price'] ?? '', '$50');
+[, $rz] = $mcall($MAB, 'market', ['cat' => 'sport']);
+T::eq('o\'zbek tilidagi ko\'ruvchi — so\'mda', $rz['items'][0]['price'] ?? '', '300 000 UZS');

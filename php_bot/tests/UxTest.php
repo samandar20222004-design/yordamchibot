@@ -242,6 +242,38 @@ foreach (['ap:show', 'rss:show', 'ref:show', 'tpl:list', 'cp:show', 'st:show', '
     }
 }
 T::eq('ko\'prik: Mini App\'da «◀️ Orqaga» / «🏠 Menyu» tugmalari yo\'q (tepada Telegram orqaga, pastda bosh sahifa)', $navLeft, 0);
+// --- ko'prik: «Ko'p post» Mini App ichida (matn + yuklangan rasm/fayl), telefon so'rovi, faqat-bot bosqichi
+$appU->channels->connect($B, -1007711, 'B kanal', null, 0);
+$br(['d' => 'bk:start']);
+T::eq('ko\'p post boshlandi', $appU->states->get($B)['state'] ?? null, 'bulk');
+$br(['t' => 'Birinchi post']);
+[$st, $r] = $br(['m' => ['type' => 'photo', 'file_id' => 'AgACBULKPHOTO01'], 't' => 'Rasmli post']);
+$bkItems = $appU->states->get($B)['data']['items'] ?? [];
+T::check('ko\'prik: Mini App\'dan rasm (izoh bilan) ko\'p postga qo\'shildi, «Tayyor» tugmasi bor', $st === 200 && count($bkItems) === 2
+    && ($bkItems[1]['type'] ?? '') === 'photo' && ($bkItems[1]['file_id'] ?? '') === 'AgACBULKPHOTO01' && strpos(json_encode($r), 'bk:done') !== false);
+[$st, $r] = $br(['m' => ['type' => 'document', 'file_id' => 'BQACBULKDOC0001', 'name' => 'narx<>.pdf']]);
+T::eq('ko\'prik: hujjat ham qo\'shildi', count($appU->states->get($B)['data']['items'] ?? []), 3);
+T::eq('ko\'prik: noto\'g\'ri media rad', $br(['m' => ['type' => 'sticker', 'file_id' => 'AgACBULKPHOTO01']])[0], 400);
+T::eq('ko\'prik: yomon file_id rad', $br(['m' => ['type' => 'photo', 'file_id' => 'a b']])[0], 400);
+[$st, $r] = $br(['d' => 'bk:done']);
+T::check('«Tayyor» — keyingi bosqich (kanal yoki vaqt) ekrani', $st === 200 && !empty($r['screens']));
+$db->exec('DELETE FROM channels WHERE user_id = ? AND channel_id = ?', [$B, -1007711]); // keyingi testlar bitta kanalni kutadi
+PostAssist\Handlers\MiniAppApi::handle($appU, 'bridge_reset', [], $initB);
+$fake->members = $fake->members ?? [];
+[$st, $r] = $br(['d' => 'mk:pub']);
+$realKb = array_values(array_filter($fake->of('sendMessage'), static function ($p) use ($B) { return (int) $p['chat_id'] === $B && strpos(json_encode($p['reply_markup'] ?? ''), 'request_contact') !== false; }));
+T::check('ko\'prik: telefon so\'rovi — bot_kind contact, tugma bot chatiga haqiqatan yuborildi', ($r['bot_kind'] ?? '') === 'contact' && $r['bot_link'] === true && count($realKb) === 1);
+$appU->states->set($B, 'bc_wait');
+[$st, $r] = $br(['t' => 'Hammaga xabar']);
+T::check('ko\'prik: faqat-bot bosqichi (copyMessage) — botga yo\'naltiriladi, holat saqlanadi', ($r['bot_kind'] ?? '') === 'bot' && ($appU->states->get($B)['state'] ?? '') === 'bc_wait');
+PostAssist\Handlers\MiniAppApi::handle($appU, 'bridge_reset', [], $initB);
+[$st, $meB] = PostAssist\Handlers\MiniAppApi::handle($appU, 'me', [], $initB);
+T::check('me.user.phone: tasdiqlanmagan', ($meB['user']['phone'] ?? null) === false);
+$appU->users->markPhoneVerified($B);
+T::check('me.user.phone: tasdiqlangan', (PostAssist\Handlers\MiniAppApi::handle($appU, 'me', [], $initB)[1]['user']['phone'] ?? null) === true);
+$srcUx = (string) file_get_contents(__DIR__ . '/../app.php');
+T::check('app.php: reaksiya klaviaturadan, albom, 📎 biriktirish, raqam ulashish, vaqt tugmalari', strpos($srcUx, 'class="rxin"') !== false && strpos($srcUx, 'RX_EMOJI') === false
+    && strpos($srcUx, "type: mType()") !== false && strpos($srcUx, 'id="br-att"') !== false && strpos($srcUx, 'tg.requestContact(') !== false && strpos($srcUx, 'id="br-quick"') !== false);
 // --- moslik: birja qidiruvi botda ham, manba havolalari (/mylinks) Mini App'da ham
 $appU->market->upsert($ADMIN, ['channel_id' => -1007790, 'title' => 'Qidiruv sinov kanali', 'username' => 'qidiruv_sinov'], 100000, 'UZS', 'Futbol yangiliklari', 'sport', 5000, $clock);
 [$st, $r] = $br(['d' => 'mk:cat']);
@@ -570,7 +602,7 @@ T::check('app.php: statistikada top/vaqt, tezkor vaqtda «⭐ Eng yaxshi»', str
 
 // --- AI: kalit/model xatosi yashirin qolmaydi (log + setup.php tekshiruvi), kalit logga tushmaydi
 $aiLogs = [];
-$aiT = new PostAssist\Services\Ai(new Config(['gemini_api_key' => 'GKEY-SECRET', 'groq_api_key' => 'QKEY']), static function (string $url, array $h, string $b): array {
+$aiT = new PostAssist\Services\Ai(new Config(['gemini_api_key' => 'GKEY-SECRET', 'groq_api_key' => 'QKEY', 'ai_text_first' => 'gemini']), static function (string $url, array $h, string $b): array {
     if (strpos($url, 'googleapis') !== false) {
         return [400, json_encode(['error' => ['code' => 400, 'message' => 'API key not valid: GKEY-SECRET', 'status' => 'INVALID_ARGUMENT']])];
     }
@@ -701,7 +733,7 @@ $aiTr = static function (string $url, array $h, string $b) use (&$aiCalls): arra
     }
     return [500, '{}'];
 };
-$aiH = new PostAssist\Services\Ai(new Config(['gemini_api_key' => 'G', 'groq_api_key' => 'Q', 'gemini_model' => 'gemini-2.5-flash']), $aiTr);
+$aiH = new PostAssist\Services\Ai(new Config(['gemini_api_key' => 'G', 'groq_api_key' => 'Q', 'gemini_model' => 'gemini-2.5-flash', 'ai_text_first' => 'gemini']), $aiTr);
 $aiH->store = $aiStore;
 $aiHLogs = [];
 $aiH->logger = static function (string $m) use (&$aiHLogs): void {

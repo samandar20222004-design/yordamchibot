@@ -190,3 +190,40 @@ $press($FU, 't:tom09');
 T::check('navbat limiti (bepul 3) hamma kanal uchun sanaladi', strpos($fake->lastText(), '3') !== false
     && (int) $db->value("SELECT COUNT(*) FROM scheduled_posts WHERE user_id = ? AND status = 'pending'", [$FU]) === 3);
 $press($FU, 'm:home');
+
+// Spoiler (xira rasm) va «matn rasm ustida» — faqat rasm/video/GIF/albomda
+T::section('W2. Spoiler va matn rasm ustida');
+$SU = 9910;
+$SC = -1009910;
+$text($SU, '/start');
+$fake->chats[$SC] = ['id' => $SC, 'type' => 'channel', 'title' => 'Spoiler kanali'];
+$fake->members["{$SC}|{$BOT}"] = ['status' => 'administrator', 'can_post_messages' => true];
+$app->channels->connect($SU, $SC, 'Spoiler kanali', null, 0);
+$text($SU, '/newpost');
+$text($SU, 'Oddiy matnli post');
+$press($SU, 'p:more');
+T::check('matnli postda spoiler/«tepada» yo\'q', strpos($kbF(), 'p:o_spoiler') === false && strpos($kbF(), 'p:o_above') === false);
+$press($SU, 'p:cancel');
+$text($SU, '/newpost');
+$send($SU, ['photo' => [['file_id' => 'PHSP', 'width' => 1, 'height' => 1]], 'caption' => 'Sirli sovg\'a']);
+$press($SU, 'p:more');
+T::check('rasmli postda spoiler va «tepada» bor', strpos($kbF(), 'p:o_spoiler') !== false && strpos($kbF(), 'p:o_above') !== false);
+$press($SU, 'p:o_spoiler');
+$press($SU, 'p:o_above');
+T::eq('ikkala sozlama saqlandi', $app->states->get($SU)['data']['draft']['options'] ?? null, 'spoiler,above');
+$press($SU, 'p:now');
+$ph = array_values(array_filter($fake->of('sendPhoto'), function ($p) use ($SC) { return (int) $p['chat_id'] === $SC; }));
+T::check('kanalga: has_spoiler va show_caption_above_media', count($ph) === 1 && !empty($ph[0]['has_spoiler']) && !empty($ph[0]['show_caption_above_media']));
+
+$alb = ['post_type' => 'album', 'text' => 'Albom', 'options' => 'spoiler,above',
+    'media' => json_encode([['photo', 'A1'], ['video', 'A2']])];
+$fake->reset();
+\PostAssist\Services\PostRender::send($app->tg, $SC, $alb, 'PostAssistrobot', false);
+$mg = $fake->of('sendMediaGroup');
+$items = $mg ? (is_string($mg[0]['media']) ? json_decode($mg[0]['media'], true) : $mg[0]['media']) : [];
+T::check('albom: har biri xira, matn faqat birinchisida tepada', count($items) === 2 && !empty($items[0]['has_spoiler']) && !empty($items[1]['has_spoiler'])
+    && !empty($items[0]['show_caption_above_media']) && empty($items[1]['show_caption_above_media']));
+$fake->reset();
+\PostAssist\Services\PostRender::send($app->tg, $SC, ['post_type' => 'document', 'file_id' => 'D1', 'text' => 'Fayl', 'options' => 'spoiler,above'], 'PostAssistrobot', false);
+$dd = $fake->of('sendDocument');
+T::check('hujjatga spoiler/«tepada» yuborilmaydi', count($dd) === 1 && !isset($dd[0]['has_spoiler']) && !isset($dd[0]['show_caption_above_media']));

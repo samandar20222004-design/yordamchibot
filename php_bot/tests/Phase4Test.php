@@ -88,7 +88,7 @@ $aiT = static function (string $url, array $h, string $body) use (&$aiCalls, &$a
 $gem = static function (string $t): array {
     return [200, json_encode(['candidates' => [['content' => ['parts' => [['text' => $t]]]]]])];
 };
-$app->ai = new Ai(new Config(['gemini_api_key' => 'GK', 'groq_api_key' => 'QK']), $aiT);
+$app->ai = new Ai(new Config(['gemini_api_key' => 'GK', 'groq_api_key' => 'QK', 'ai_text_first' => 'gemini']), $aiT);
 $prompt = static function (int $i) use (&$aiCalls): string {
     $b = $aiCalls[$i][2] ?? [];
     return (string) ($b['contents'][0]['parts'][0]['text'] ?? $b['messages'][1]['content'] ?? '');
@@ -133,10 +133,10 @@ $aiQueue = [$gem('Второй вариант текста')];
 $press($W, 'ai:e:tr_ru');
 T::check('tarjima: rus tilida, matn almashdi', strpos($system(2), 'rus') !== false && strpos($prompt(2), 'Ikkinchi variant') !== false
     && ($app->states->get($W)['data']['draft']['text'] ?? '') === 'Второй вариант текста');
-$aiQueue = [[503, ''], [503, ''], [200, json_encode(['choices' => [['message' => ['content' => 'Groq javobi']]]])]]; // 503 — bir marta qayta urinadi
+$aiQueue = [[503, ''], [200, json_encode(['choices' => [['message' => ['content' => 'Groq javobi']]]])]]; // zaxira bor — 503 da kutmaydi
 $press($W, 'ai:e:improve');
-T::check('Gemini ishlamasa (qayta urinishdan keyin ham) — Groq javob beradi', strpos($fake->texts(), 'Groq javobi') !== false && strpos($aiCalls[4][0], 'googleapis') !== false
-    && strpos($aiCalls[5][0], 'groq.com') !== false);
+T::check('Gemini band (503) — kutmasdan darhol Groq javob beradi', strpos($fake->texts(), 'Groq javobi') !== false && strpos($aiCalls[3][0], 'googleapis') !== false
+    && strpos($aiCalls[4][0], 'groq.com') !== false && count($aiCalls) === 5);
 $usedBefore = $app->aiUsage->usedOn($W, $app->today());
 $aiQueue = [[500, ''], [500, '']];
 $press($W, 'ai:e:shorten');

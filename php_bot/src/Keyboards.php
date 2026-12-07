@@ -50,7 +50,7 @@ final class Keyboards
     public static function aiEdits(string $lang): array
     {
         $b = static fn (string $a) => self::btn(I18n::t('btn_aie_' . $a, $lang), 'ai:e:' . $a);
-        return self::inline([[$b('improve'), $b('shorten')], [$b('emoji'), $b('rewrite')], [$b('tr_uz'), $b('tr_ru'), $b('tr_en')],
+        return self::inline([[$b('improve'), $b('shorten')], [$b('emoji'), $b('rewrite')], [$b('fix'), $b('tags')], [$b('cta')], [$b('tr_uz'), $b('tr_ru'), $b('tr_en')],
             [self::btn(I18n::t('btn_back', $lang), 'p:back')]]);
     }
 
@@ -125,6 +125,9 @@ final class Keyboards
             $rows[] = [self::btn(I18n::t('btn_ch_add', $lang), 'ch:add')];
         }
         $rows[] = [self::btn(I18n::t('btn_mk_market', $lang), 'mk:home'), self::btn(I18n::t('btn_rss', $lang), 'rss:show')];
+        if ($channels) {
+            $rows[] = [self::btn(I18n::t('btn_slots', $lang), 'ch:sl')];
+        }
         $rows[] = self::navRow($lang);
         return self::inline($rows);
     }
@@ -195,6 +198,10 @@ final class Keyboards
         $time = [self::btn(I18n::t('btn_repeat', $lang), 'p:rep'),
             self::btn((!empty($draft['delete_after']) ? '✅ ' : '') . I18n::t('btn_autodelete', $lang), 'p:ad')];
         $send = $album ? [$o('silent'), $o('protect'), $o('pin')] : [$o('silent'), $o('nopreview'), $o('pin'), $o('protect')];
+        if (in_array((string) ($draft['type'] ?? ''), PostRender::VISUAL, true)) {
+            $send[] = $o('spoiler');
+            $send[] = $o('above');
+        }
         if ($poll && PostRender::pollData($draft)['quiz'] === null) {
             $send[] = $o('multi');
         }
@@ -277,7 +284,7 @@ final class Keyboards
     public static function times(string $lang): array
     {
         return self::inline([
-            [self::btn(I18n::t('btn_t_1h', $lang), 't:1h')],
+            [self::btn(I18n::t('btn_t_1h', $lang), 't:1h'), self::btn(I18n::t('btn_t_slot', $lang), 't:slot')],
             [self::btn(I18n::t('btn_t_today18', $lang), 't:today18'), self::btn(I18n::t('btn_t_tom09', $lang), 't:tom09')],
             [self::btn(I18n::t('btn_back', $lang), 'p:back')],
         ]);

@@ -41,6 +41,8 @@ final class Schema
         ['scheduled_posts', 'buttons', 'TEXT NULL'],
         ['sent_messages', 'buttons', 'TEXT NULL'],
         ['market_listings', 'country', 'CHAR(2) NULL'],
+        ['channels', 'slots', 'VARCHAR(120) NULL'],
+        ['channels', 'rights_warned_at', 'DATETIME NULL'],
     ];
     /** @var array<int, array{0:string,1:string,2:string}> [jadval, indeks, ustunlar] */
     private const INDEXES = [

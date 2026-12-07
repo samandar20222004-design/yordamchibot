@@ -116,6 +116,20 @@ T::eq('mp4 aniqlanadi', MiniAppApi::sniff((static function () {
 })()), 'video/mp4');
 [$st, $r] = $call('post_create', ['channel_id' => $chId, 'type' => 'photo', 'file_id' => 'AgACBIGPHOTO123', 'text' => 'Rasmli', 'when' => 'now']);
 T::check('yuklangan rasm bilan post', ($r['status'] ?? '') === 'sent' && ($fake->of('sendPhoto')[0]['photo'] ?? '') === 'AgACBIGPHOTO123');
+// albom: bir nechta rasm/video (tugma, reaksiya, yashirin matn qo'yilmaydi)
+[$st, $r] = $call('post_create', ['channel_id' => $chId, 'type' => 'album', 'media' => [['photo', 'AgACALBUM00001'], ['video', 'BAACALBUM00002'], ['photo', 'AgACALBUM00003']],
+    'text' => 'Albom posti', 'buttons' => [[['Havola', 'https://example.uz']]], 'reactions' => '👍,🔥', 'hidden' => 'sir', 'options' => ['spoiler', 'nopreview'], 'when' => 'now']);
+$mg = $fake->of('sendMediaGroup');
+$mgItems = $mg ? (is_string($mg[0]['media']) ? json_decode($mg[0]['media'], true) : $mg[0]['media']) : [];
+T::check('Mini App albom: 3 ta media bitta guruhda, izoh birinchisida, spoiler', ($r['status'] ?? '') === 'sent' && count($mgItems) === 3
+    && ($mgItems[0]['media'] ?? '') === 'AgACALBUM00001' && ($mgItems[1]['type'] ?? '') === 'video' && strpos((string) ($mgItems[0]['caption'] ?? ''), 'Albom posti') !== false
+    && !empty($mgItems[2]['has_spoiler']));
+$albRow = $db->one("SELECT * FROM scheduled_posts WHERE post_type = 'album' ORDER BY id DESC LIMIT 1");
+T::check('albomda tugma, reaksiya, yashirin matn saqlanmadi', $albRow !== null && $albRow['button_text'] === null && $albRow['reactions'] === null && empty($albRow['hidden_text']));
+T::eq('albom: 1 ta media — rad', $call('post_create', ['channel_id' => $chId, 'type' => 'album', 'media' => [['photo', 'AgACALBUM00001']], 'text' => 'x', 'when' => 'now'])[1]['error'] ?? '', 'file');
+T::eq('albom: hujjat — rad', $call('post_create', ['channel_id' => $chId, 'type' => 'album', 'media' => [['photo', 'AgACALBUM00001'], ['document', 'BQACDOC0000001']], 'text' => 'x', 'when' => 'now'])[1]['error'] ?? '', 'file');
+T::eq('albom: 11 ta — rad', $call('post_create', ['channel_id' => $chId, 'type' => 'album', 'media' => array_fill(0, 11, ['photo', 'AgACALBUM00001']), 'text' => 'x', 'when' => 'now'])[1]['error'] ?? '', 'file');
+T::eq('albom shablonga saqlanmaydi', $call('template_save', ['name' => 'Alb', 'type' => 'album', 'media' => [['photo', 'AgACALBUM00001'], ['photo', 'AgACALBUM00002']], 'text' => 'x'])[1]['error'] ?? '', 'type');
 // AI
 T::eq('AI o\'chiq', $call('ai', ['mode' => 'post', 'topic' => 'Mavzu', 'style' => 'news'])[1]['error'] ?? '', 'ai_disabled');
 $aiQueue = [[200, json_encode(['candidates' => [['content' => ['parts' => [['text' => '**AI** posti']]]]]])]];
