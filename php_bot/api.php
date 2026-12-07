@@ -31,6 +31,7 @@ if ($action === 'upload') {
     if (is_array($f) && is_string($f['tmp_name'] ?? null) && is_uploaded_file($f['tmp_name'])) {
         $file = $f;
     }
+    $in = ['any' => (string) ($_POST['any'] ?? '') === '1']; // bot ekranlari: GIF va boshqa fayllar ham
 } else {
     $raw = (string) file_get_contents('php://input', false, null, 0, 262144);
     $in = $raw !== '' ? json_decode($raw, true) : [];

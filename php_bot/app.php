@@ -61,7 +61,7 @@ input,select,textarea{font:inherit;width:100%;padding:11px 12px;border-radius:12
 .editor code,.bubble code{background:rgba(128,128,128,.15);padding:1px 4px;border-radius:4px}
 .counter{text-align:right;font-size:12px;color:var(--hint);margin-top:4px}.counter.bad{color:var(--danger)}
 .row{display:flex;gap:8px}.row>*{flex:1}
-.media{display:flex;align-items:center;gap:10px}.media img,.media video{width:72px;height:72px;object-fit:cover;border-radius:10px}
+.media{display:flex;align-items:center;gap:10px}.pv-album{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin:-2px 0 8px}.pv-album img,.pv-album video{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;display:block}.pv-album span{display:block}.media img,.media video{width:72px;height:72px;object-fit:cover;border-radius:10px}
 .preview{background:linear-gradient(160deg,#cfe3f7,#e8d9f5);border-radius:var(--radius);padding:14px}
 .bubble{background:#fff;color:#111;border-radius:14px 14px 14px 4px;padding:8px 10px;max-width:92%;box-shadow:0 1px 2px rgba(0,0,0,.15);white-space:pre-wrap;word-break:break-word}
 .bubble img,.bubble video{width:100%;border-radius:10px;margin-bottom:6px;display:block}.bubble a{color:#2f7cf6}
@@ -282,7 +282,7 @@ input,select,textarea{padding:12px 13px}
 .bbtn:active{background:var(--soft)}
 button.bbtn,a.bbtn{background:var(--glass)!important;color:var(--text)!important;box-shadow:var(--sh1)!important;border:1px solid var(--line)!important}
 .br-input{position:sticky;bottom:96px;display:flex;gap:8px;margin-top:10px;padding:8px;border-radius:18px;background:var(--glass);border:1px solid var(--line);box-shadow:var(--sh1);backdrop-filter:blur(14px)}
-.br-input input{flex:1}.br-input button{width:52px;padding:0}
+.br-input input{flex:1;min-width:0}.br-input button{width:52px;padding:0;flex:none}.br-input #br-att{width:44px;font-size:20px}
 .steps{margin:0 0 12px;padding:0;list-style:none;counter-reset:st;line-height:1.5;font-size:14px;color:var(--text)}.steps li{counter-increment:st;position:relative;padding:6px 0 6px 32px}.steps li::before{content:counter(st);position:absolute;left:0;top:5px;width:22px;height:22px;border-radius:50%;background:var(--soft);color:var(--hint);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}.steps li.now{font-weight:700}.steps li.now::before{background:var(--accent);color:var(--accent-text)}.steps li.done::before{content:"✓";background:var(--ok,#22c55e);color:#fff}
 .card.start{border:1px solid var(--accent)}
 
@@ -354,8 +354,9 @@ body{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
 .bed-btn .bx{grid-column:2;grid-row:1/3;width:auto!important;padding:4px 8px!important;align-self:center}.badd{width:auto!important;align-self:flex-start}
 .st-sub{margin-top:12px;padding-top:10px;border-top:1px solid var(--line,rgba(127,127,127,.18))}.st-top{display:flex;gap:10px;margin-top:8px;align-items:flex-start}.st-n{flex:0 0 22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center}
 .t12{display:flex;gap:10px}.t12>div{flex:1}.t12 input{width:100%}
-.rxp{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.rxp button{font-size:20px;line-height:1;padding:7px 9px;border-radius:12px;background:var(--soft);border:1.5px solid transparent;color:inherit;min-width:42px}
-.rxp button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}.rxsel{margin-top:8px;font-size:22px;letter-spacing:4px;min-height:28px}
+.rxin{margin-top:8px;font-size:20px}.rxsel{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;min-height:28px}
+.rxi{display:inline-flex;align-items:center;gap:6px;font-size:20px;line-height:1;padding:6px 8px 6px 10px;border-radius:12px;background:var(--soft)}
+.rxi b{font-size:12px;font-weight:600;opacity:.6;cursor:pointer;padding:2px 4px}
 .pbrow{display:flex;gap:4px;max-width:92%}.pbrow .pbtn{flex:1;max-width:none}
 </style>
 <style id="ui-compact">
@@ -458,8 +459,10 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
       <div class="card"><h3 data-t="ma_channel"></h3><div class="chips" id="ch-list"></div></div>
       <div class="card">
         <div class="media" id="media-box" style="display:none"><span id="media-thumb"></span><div style="flex:1" class="muted" id="media-name"></div><button class="small ghost" id="media-del">✕</button></div>
+        <div id="media-more"></div>
+        <div class="muted" id="album-note" style="display:none;margin:6px 0" data-t="ma_album_note"></div>
         <button class="ghost" id="media-add" data-t="ma_add_media"></button>
-        <input type="file" id="media-file" accept="image/jpeg,image/png,image/webp,video/mp4" hidden>
+        <input type="file" id="media-file" accept="image/jpeg,image/png,image/webp,video/mp4" multiple hidden>
       </div>
       <div class="card">
         <div class="toolbar">
@@ -528,7 +531,9 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
   <section class="page" id="p-bot">
     <div class="br-head"><b id="br-title"></b></div>
     <div id="br-body"></div>
-    <div class="br-input" id="br-input" style="display:none"><input id="br-text" data-ph="ma_br_type" maxlength="4000"><button id="br-send">➤</button></div>
+    <div class="chips scroll" id="br-quick" style="display:none;margin-top:10px"></div>
+    <div class="br-input" id="br-input" style="display:none"><button class="ghost" id="br-att" data-tip="ma_br_attach">📎</button><input id="br-text" data-ph="ma_br_type" maxlength="4000"><button id="br-send">➤</button></div>
+    <input type="file" id="br-file" multiple hidden>
   </section>
 
   <section class="page" id="p-market">
@@ -654,7 +659,7 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
   var I18N = <?= $json ?>;
   var tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   var initData = tg ? tg.initData : '';
-  var lang = 'uz', me = null, state = {opts: [], extra: [], channel: 0, type: 'text', fileId: '', mediaUrl: '', when: 'now', reactions: '', ai: null};
+  var lang = 'uz', me = null, state = {opts: [], extra: [], more: [], channel: 0, type: 'text', fileId: '', mediaUrl: '', when: 'now', reactions: '', ai: null};
   var $ = function (id) { return document.getElementById(id); };
   var t = function (k, p) {
     var s = (I18N[lang] && I18N[lang][k]) || I18N.uz[k] || k;
@@ -790,12 +795,17 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
     if (r.menu && (!r.screens || !r.screens.some(function (x) { return x.rows && x.rows.length; }))) {
       html += '<div class="row" style="margin-top:6px"><button data-go="home">🏠 ' + esc(t('ma_tab_home')) + '</button></div>';
     }
-    if (r.bot_link) { html += '<button class="ghost" id="br-bot">🤖 ' + esc(t('ma_br_in_bot')) + '</button>'; }
+    var canContact = r.bot_kind === 'contact' && tg && tg.requestContact && (!tg.isVersionAtLeast || tg.isVersionAtLeast('6.9'));
+    if (canContact) { html += '<button id="br-phone">📞 ' + esc(t('ma_share_phone')) + '</button>'; }
+    if (r.bot_link) { html += '<button class="ghost" id="br-bot" style="margin-top:8px">🤖 ' + esc(t(r.bot_kind === 'invoice' ? 'ma_br_pay_in_bot' : 'ma_br_in_bot')) + '</button>'; }
     $('br-body').innerHTML = html;
     br.state = r.state || null;
-    $('br-input').style.display = br.state ? '' : 'none';
+    // telefon/to'lov bosqichida matn maydoni kerak emas (javob — tugma orqali)
+    $('br-input').style.display = br.state && !r.bot_kind ? '' : 'none';
     $('br-text').value = '';
+    brQuick(r.bot_kind ? null : br.state);
     if ($('br-bot')) { $('br-bot').onclick = function () { openBot(); }; }
+    if ($('br-phone')) { $('br-phone').onclick = brShareContact; }
     window.scrollTo(0, 0);
   }
   function brCall(arg, push) {
@@ -823,6 +833,65 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
     centerNav(br.nav);
     if (tg && tg.BackButton) { tg.BackButton.show(); }
     brCall({d: d});
+  }
+  // vaqt so'raladigan bosqichlarda tezkor tugmalar va sana tanlagich (TimeParser shu matnlarni tushunadi)
+  var BR_TIME_STATES = {post_time: 1, q_time: 1, bulk_time: 1};
+  function brQuick(st) {
+    var box = $('br-quick');
+    if (!st || (!BR_TIME_STATES[st] && st !== 'ap_time')) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    var pad = function (n) { return ('0' + n).slice(-2); };
+    var chips = st === 'ap_time' ? [['09:00', '09:00'], ['12:00', '12:00'], ['18:00', '18:00'], ['21:00', '21:00']]
+      : [['+60', t('ma_q_1h')], ['bugun 18:00', t('ma_q_today18')], ['ertaga 09:00', t('ma_q_tom09')], ['ertaga 18:00', t('ma_q_tom18')]];
+    box.innerHTML = chips.map(function (c) { return '<span class="chip" data-brq="' + esc(c[0]) + '">' + esc(c[1]) + '</span>'; }).join('') +
+      '<label class="chip" style="position:relative">📅 ' + esc(t('ma_pick_date')) + '<input type="' + (st === 'ap_time' ? 'time' : 'datetime-local') + '" id="br-dt" style="position:absolute;inset:0;opacity:0;width:100%"></label>';
+    box.style.display = 'flex';
+    box.querySelectorAll('[data-brq]').forEach(function (c) { c.onclick = function () { haptic(); brCall({t: c.getAttribute('data-brq')}); }; });
+    $('br-dt').onchange = function () {
+      var v = this.value; if (!v) { return; }
+      if (st === 'ap_time') { brCall({t: v}); return; }
+      var d = new Date(v); brCall({t: pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes())});
+    };
+  }
+  // 📎 bot bosqichiga rasm/video/GIF/fayl: avval yuklanadi, keyin bot xabari sifatida (yozilgan matn — izoh)
+  $('br-att').onclick = function () { $('br-file').click(); };
+  $('br-file').onchange = function () {
+    var files = Array.prototype.slice.call(this.files || []).slice(0, 30); this.value = '';
+    var cap = $('br-text').value.trim(), att = $('br-att');
+    function next() {
+      var f = files.shift();
+      if (!f) { att.disabled = false; att.textContent = '📎'; return; }
+      if (f.size > 10 * 1024 * 1024) { toast(t('ma_err_too_big', {max_mb: 10})); next(); return; }
+      att.disabled = true; att.textContent = '⏳';
+      var fd = new FormData(); fd.append('file', f); fd.append('any', '1');
+      api('upload', fd, true).then(function (r) {
+        if (!r.ok) { toast(errText(r)); att.disabled = false; att.textContent = '📎'; return; }
+        var arg = {m: {type: r.type, file_id: r.file_id, name: f.name}};
+        if (cap) { arg.t = cap; cap = ''; $('br-text').value = ''; }
+        br.busy = false;
+        api('bridge', arg).then(function (b) {
+          if (!b.ok) { toast(errText(b)); att.disabled = false; att.textContent = '📎'; return; }
+          br.stack.push(b); brRender(b); haptic('ok'); next();
+        });
+      });
+    }
+    next();
+  };
+  // 📞 Mini App ichidan o'z raqamini ulashish: Telegram kontaktni bot chatiga yuboradi, bot tasdiqlaydi (raqam saqlanmaydi),
+  // so'ng xuddi shu tugma qayta bosiladi — oqim Mini App ichida davom etadi
+  function brShareContact() {
+    var again = br.lastArg;
+    tg.requestContact(function (sent) {
+      if (!sent) { toast(t('ma_phone_cancel')); return; }
+      toast('⏳ ' + t('ma_phone_wait'));
+      var tries = 0;
+      (function poll() {
+        tries++;
+        api('me').then(function (m) {
+          if (m.ok && m.user && m.user.phone) { haptic('ok'); if (again) { brCall(again); } return; }
+          if (tries < 8) { setTimeout(poll, 1500); } else { toast(t('ma_phone_late')); }
+        });
+      })();
+    });
   }
   function brBack() { br.stack.pop(); brRender(br.stack[br.stack.length - 1]); }
   function brLeave() { if (br.state) { api('bridge_reset', {}); br.state = null; } br.stack = []; loadMe(); } // bot ekranida o'zgargan narsa (yangi kanal, tarif, til) Mini App'ga ham tushsin
@@ -1169,18 +1238,20 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
 
   // ---------- jonli ko'rinish (kanalda qanday chiqadi)
   function refreshPreview() {
-    var html = editorHtml(), max = state.type === 'text' ? 4096 : 1024, len = plainLen(html);
+    var html = editorHtml(), max = mType() === 'text' ? 4096 : 1024, len = plainLen(html);
     var c = $('cnt'); c.textContent = len + ' / ' + max; c.classList.toggle('bad', len > max);
     var media = '';
     if (state.mediaUrl) { media = state.type === 'video' ? '<video src="' + state.mediaUrl + '" muted playsinline></video>' : '<img src="' + state.mediaUrl + '">'; }
     else if (state.fileId) { media = '<div class="muted">🖼 ' + esc(t('ma_media_attached')) + '</div>'; }
+    if (state.more.length) { media = '<div class="pv-album">' + [{type: state.type, url: state.mediaUrl}].concat(state.more).map(function (m) { return '<span>' + thumb(m.type, m.url) + '</span>'; }).join('') + '</div>'; }
     var mark = me && me.plan.free ? '🤖 @' + esc(me.bot) + '\n\n' : '';
     $('pv').innerHTML = media + mark + (html || '<span class="muted">' + esc(t('ma_text_ph')) + '</span>');
-    $('pv-btn').innerHTML = btnRead('b-rows').map(function (r) {
+    var alb = state.more.length > 0;
+    $('pv-btn').innerHTML = alb ? '' : btnRead('b-rows').map(function (r) {
       return '<div class="pbrow">' + r.map(function (b) { return '<div class="pbtn">' + esc(b.t || '…') + '</div>'; }).join('') + '</div>';
     }).join('');
-    $('pv-hid').innerHTML = $('hid').value.trim() ? '<div class="pbtn">' + esc(t('ma_hidden_btn')) + '</div>' : '';
-    $('pv-rx').innerHTML = state.reactions ? '<div class="rx">' + state.reactions.split(',').map(function (e) { return '<span>' + esc(e) + '</span>'; }).join('') + '</div>' : '';
+    $('pv-hid').innerHTML = !alb && $('hid').value.trim() ? '<div class="pbtn">' + esc(t('ma_hidden_btn')) + '</div>' : '';
+    $('pv-rx').innerHTML = !alb && state.reactions ? '<div class="rx">' + state.reactions.split(',').map(function (e) { return '<span>' + esc(e) + '</span>'; }).join('') + '</div>' : '';
   }
   // ---------- bir nechta havolali tugma: qatorlar (8 tagacha), qatorda 3 tagacha
   function btnRead(boxId) {
@@ -1228,23 +1299,61 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
 
   // ---------- media
   $('media-add').onclick = function () { $('media-file').click(); };
+  // bir nechta rasm/video = albom (Telegram: 2–10 ta; tugma, reaksiya va yashirin matn qo'yilmaydi)
+  var ALBUM_MAX = 10;
+  function mType() { return state.more.length ? 'album' : state.type; }
+  function mediaArr() { return [[state.type, state.fileId]].concat(state.more.map(function (m) { return [m.type, m.fileId]; })); }
+  function thumb(type, url) { return url ? (type === 'video' ? '<video src="' + url + '" muted></video>' : '<img src="' + url + '">') : '🖼'; }
+  function renderMedia() {
+    var has = state.type !== 'text', vis = state.type === 'photo' || state.type === 'video', album = state.more.length > 0;
+    $('media-box').style.display = has ? 'flex' : 'none';
+    $('media-more').innerHTML = state.more.map(function (m, i) {
+      return '<div class="media" style="margin-top:8px"><span>' + thumb(m.type, m.url) + '</span><div style="flex:1" class="muted">' + esc(m.name || t('ma_media_attached')) + '</div><button class="small ghost" data-mdel="' + i + '">✕</button></div>';
+    }).join('');
+    $('media-more').querySelectorAll('[data-mdel]').forEach(function (b) { b.onclick = function () { state.more.splice(+b.getAttribute('data-mdel'), 1); renderMedia(); refreshPreview(); }; });
+    var canAdd = !has || (vis && 1 + state.more.length < ALBUM_MAX);
+    $('media-add').style.display = canAdd ? '' : 'none';
+    if (!$('media-add').disabled) { $('media-add').textContent = t(has ? 'ma_add_more' : 'ma_add_media'); }
+    $('album-note').style.display = album ? '' : 'none';
+    // albomda tugma, reaksiya, yashirin matn ishlamaydi — bo'limlar yashiriladi
+    ['b-rows', 'rx-list', 'hid'].forEach(function (id) { var d = $(id).closest('details'); if (d) { d.style.display = album ? 'none' : ''; } });
+    if (!has) { state.opts = state.opts.filter(function (o) { return o !== 'spoiler' && o !== 'above'; }); }
+    renderOpts();
+  }
   $('media-file').onchange = function () {
-    var f = this.files[0]; if (!f) { return; }
-    if (f.size > 10 * 1024 * 1024) { toast(t('ma_err_too_big', {max_mb: 10})); return; }
-    $('media-add').disabled = true; $('media-add').textContent = '⏳ ' + t('ma_uploading');
-    var fd = new FormData(); fd.append('file', f);
-    api('upload', fd, true).then(function (r) {
-      $('media-add').disabled = false; $('media-add').textContent = t('ma_add_media');
-      if (!r.ok) { toast(errText(r)); return; }
-      state.type = r.type; state.fileId = r.file_id; state.mediaUrl = URL.createObjectURL(f); renderOpts();
-      $('media-box').style.display = 'flex'; $('media-add').style.display = 'none';
-      $('media-thumb').innerHTML = r.type === 'video' ? '<video src="' + state.mediaUrl + '" muted></video>' : '<img src="' + state.mediaUrl + '">';
-      $('media-name').textContent = f.name; haptic('ok'); refreshPreview();
-    });
+    var files = Array.prototype.slice.call(this.files || []); this.value = '';
+    if (!files.length) { return; }
+    var btn = $('media-add');
+    function next() {
+      var f = files.shift();
+      if (!f) { btn.disabled = false; renderMedia(); refreshPreview(); return; }
+      if (state.type !== 'text' && (!(state.type === 'photo' || state.type === 'video') || 1 + state.more.length >= ALBUM_MAX)) { toast(t('ma_album_max', {n: ALBUM_MAX})); btn.disabled = false; renderMedia(); return; }
+      if (f.size > 10 * 1024 * 1024) { toast(t('ma_err_too_big', {max_mb: 10})); next(); return; }
+      btn.disabled = true; btn.textContent = '⏳ ' + t('ma_uploading');
+      var fd = new FormData(); fd.append('file', f);
+      api('upload', fd, true).then(function (r) {
+        if (!r.ok) { toast(errText(r)); btn.disabled = false; renderMedia(); return; }
+        var url = URL.createObjectURL(f);
+        if (state.type === 'text') {
+          state.type = r.type; state.fileId = r.file_id; state.mediaUrl = url;
+          $('media-thumb').innerHTML = thumb(r.type, url); $('media-name').textContent = f.name;
+        } else {
+          state.more.push({type: r.type, fileId: r.file_id, url: url, name: f.name});
+        }
+        haptic('ok'); next();
+      });
+    }
+    next();
   };
   $('media-del').onclick = function () {
-    state.type = 'text'; state.fileId = ''; state.mediaUrl = ''; $('media-file').value = '';
-    $('media-box').style.display = 'none'; $('media-add').style.display = ''; state.opts = state.opts.filter(function (o) { return o !== 'spoiler' && o !== 'above'; }); renderOpts(); refreshPreview();
+    var n = state.more.shift();
+    if (n) {
+      state.type = n.type; state.fileId = n.fileId; state.mediaUrl = n.url || '';
+      $('media-thumb').innerHTML = thumb(n.type, n.url); $('media-name').textContent = n.name || t('ma_media_attached');
+    } else {
+      state.type = 'text'; state.fileId = ''; state.mediaUrl = ''; $('media-file').value = '';
+    }
+    renderMedia(); refreshPreview();
   };
 
   // ---------- kanal, reaksiya, takror, avto-o'chirish, vaqt
@@ -1256,23 +1365,61 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
     });
     renderExtra();
   }
-  // reaksiyalar: tayyor to'plam yoki «✍️ O'zim tanlayman» — emojilarni bosib tanlash (6 tagacha, tartib saqlanadi)
-  var RX_EMOJI = ['👍', '👎', '❤️', '🔥', '😂', '😍', '😮', '😢', '😡', '👏', '🎉', '🤔', '💯', '🙏', '👌', '🤩', '😎', '🥰', '💔', '⚡', '✅', '❌', '⭐', '🚀'];
+  // reaksiyalar: tayyor to'plam yoki «✍️ O'zim tanlayman» — emojilar telefon klaviaturasidan yoziladi (6 tagacha, tartib saqlanadi)
+  // \p{...} eski WebView'da sintaksis xatosi bermasligi uchun RegExp ish vaqtida yasaladi
+  var RXRE = (function () {
+    try {
+      return {split: new RegExp('(?:\\p{RI}\\p{RI}|\\p{Extended_Pictographic}(?:\\uFE0F|\\p{EMod})?(?:\\u200D\\p{Extended_Pictographic}(?:\\uFE0F|\\p{EMod})?)*)', 'gu'),
+        emo: new RegExp('\\p{Extended_Pictographic}|\\p{RI}', 'u'), bad: new RegExp('[\\p{L}\\p{N}<>&"\'`]', 'u')};
+    } catch (e) {
+      return {split: /(?:[\uD83C-\uDBFF][\uDC00-\uDFFF]|[☀-➿])(?:️)?(?:‍(?:[\uD83C-\uDBFF][\uDC00-\uDFFF]|[☀-➿])(?:️)?)*/g,
+        emo: /[\uD83C-\uDBFF][\uDC00-\uDFFF]|[☀-➿]/, bad: /[A-Za-z0-9Ѐ-ӿ<>&"'`]/};
+    }
+  })();
+  function emojiList(str) {
+    var parts = [];
+    if (window.Intl && Intl.Segmenter) {
+      var seg = new Intl.Segmenter(undefined, {granularity: 'grapheme'});
+      for (var it = seg.segment(str)[Symbol.iterator](), x = it.next(); !x.done; x = it.next()) { parts.push(x.value.segment); }
+    } else {
+      parts = str.match(RXRE.split) || [];
+    }
+    var out = [];
+    parts.forEach(function (g) {
+      // server qoidasi (PostRender::parseReactions): harf/raqamsiz, 8 belgigacha
+      if (!RXRE.emo.test(g) || RXRE.bad.test(g) || Array.from(g).length > 8 || out.indexOf(g) >= 0) { return; }
+      out.push(g);
+    });
+    return out;
+  }
   function rxPicker(box, get, set, onChange) {
     var custom = false;
-    function draw() {
+    function draw(keepFocus) {
       var cur = get(), isSet = cur === '' || me.reaction_sets.indexOf(cur) >= 0, own = custom || !isSet, list = cur ? cur.split(',') : [];
       box.innerHTML = '<div class="chips">' + [''].concat(me.reaction_sets).map(function (s, i) {
         return '<span class="chip' + (!own && s === cur ? ' on' : '') + '" data-rxs="' + i + '">' + (s ? esc(s.split(',').join(' ')) : esc(t('ma_rx_none'))) + '</span>';
       }).join('') + '<span class="chip' + (own ? ' on' : '') + '" data-rxc="1">✍️ ' + esc(t('ma_rx_custom')) + '</span></div>' +
-        (own ? '<div class="muted" style="margin-top:8px">' + esc(t('ma_rx_custom_hint')) + '</div><div class="rxsel">' + (list.length ? esc(list.join(' ')) : '—') + '</div><div class="rxp">' +
-          RX_EMOJI.map(function (e) { return '<button type="button" class="' + (list.indexOf(e) >= 0 ? 'on' : '') + '" data-rxe="' + e + '">' + e + '</button>'; }).join('') + '</div>' : '');
+        (own ? '<div class="muted" style="margin-top:8px">' + esc(t('ma_rx_custom_hint')) + '</div>' +
+          '<input type="text" class="rxin" inputmode="text" autocomplete="off" placeholder="' + esc(t('ma_rx_type_ph')) + '" value="">' +
+          '<div class="rxsel">' + (list.length ? list.map(function (e, k) { return '<span class="rxi">' + esc(e) + '<b data-rxd="' + k + '" aria-label="✕">✕</b></span>'; }).join('') : '<span class="muted">—</span>') + '</div>' : '');
       box.querySelectorAll('[data-rxs]').forEach(function (c) { c.onclick = function () { custom = false; set(([''].concat(me.reaction_sets))[+c.getAttribute('data-rxs')]); draw(); if (onChange) { onChange(); } }; });
-      box.querySelector('[data-rxc]').onclick = function () { custom = true; draw(); };
-      box.querySelectorAll('[data-rxe]').forEach(function (b) { b.onclick = function () {
-        var e = b.getAttribute('data-rxe'), l = get() ? get().split(',') : [], i = l.indexOf(e);
-        if (i >= 0) { l.splice(i, 1); } else if (l.length < 6) { l.push(e); } else { toast(t('ma_rx_max')); return; }
-        set(l.join(',')); haptic(); draw(); if (onChange) { onChange(); }
+      box.querySelector('[data-rxc]').onclick = function () { custom = true; draw(true); };
+      var inp = box.querySelector('.rxin');
+      if (inp) {
+        var add = function () {
+          var l = get() ? get().split(',') : [], typed = emojiList(inp.value), over = false;
+          if (!typed.length) { return; }
+          typed.forEach(function (e) { if (l.indexOf(e) >= 0) { return; } if (l.length < 6) { l.push(e); } else { over = true; } });
+          if (over) { toast(t('ma_rx_max')); }
+          inp.value = ''; set(l.join(',')); haptic(); draw(true); if (onChange) { onChange(); }
+        };
+        inp.addEventListener('input', function () { if (emojiList(inp.value).length) { add(); } });
+        inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+        if (keepFocus) { inp.focus(); }
+      }
+      box.querySelectorAll('[data-rxd]').forEach(function (b) { b.onclick = function () {
+        var l = get() ? get().split(',') : []; l.splice(+b.getAttribute('data-rxd'), 1);
+        custom = true; set(l.join(',')); haptic(); draw(); if (onChange) { onChange(); }
       }; });
     }
     draw();
@@ -1326,7 +1473,7 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
     return OPTS.filter(function (o) { return vis || (o !== 'spoiler' && o !== 'above'); });
   }
   function renderOpts() {
-    $('opt-list').innerHTML = optsFor(state.type).map(function (o) {
+    $('opt-list').innerHTML = optsFor(mType()).map(function (o) {
       return '<span class="chip' + (state.opts.indexOf(o) >= 0 ? ' on' : '') + '" data-opt="' + o + '">' + esc(t('ma_opt_' + o)) + '</span>';
     }).join('');
     document.querySelectorAll('[data-opt]').forEach(function (el) {
@@ -1405,8 +1552,9 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
     setEditor(d.text); btnEditor('b-rows', d.buttons && d.buttons.length ? d.buttons : (d.button_text ? [[[d.button_text, d.button_url || '']]] : []), refreshPreview);
     state.reactions = d.reactions || ''; renderReactions(); $('ad').value = String(d.delete_after || 0);
     state.opts = (d.options || []).slice(); renderOpts(); $('hid').value = d.hidden || '';
-    state.type = d.type; state.fileId = d.file_id || ''; state.mediaUrl = ''; renderOpts();
-    if (d.type !== 'text') { $('media-box').style.display = 'flex'; $('media-add').style.display = 'none'; $('media-thumb').textContent = '🖼'; $('media-name').textContent = t('ma_media_attached'); }
+    state.type = d.type; state.fileId = d.file_id || ''; state.mediaUrl = ''; state.more = [];
+    if (d.type !== 'text') { $('media-thumb').textContent = '🖼'; $('media-name').textContent = t('ma_media_attached'); }
+    renderMedia();
     if (d.channel_ref && me && me.channels.some(function (c) { return c.id === d.channel_ref; })) { state.channel = d.channel_ref; renderChannels(); }
     refreshPreview();
   }
@@ -1421,6 +1569,7 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
   $('tpl-save').onclick = function () {
     var ask = function (name) {
       if (!name) { return; }
+      if (state.more.length) { toast(t('ma_album_no_tpl')); return; }
       var body = {name: name, type: state.type, file_id: state.fileId, text: editorHtml(), buttons: btnRead('b-rows'),
         reactions: state.reactions, delete_after: parseInt($('ad').value || '0', 10), options: state.opts, hidden: $('hid').value.trim()};
       api('template_save', body).then(function (r) {
@@ -1537,8 +1686,9 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
   $('submit').onclick = function () {
     if (!state.channel) { toast(t('ma_err_channel')); return; }
     var body = {channel_id: state.channel, extra_channel_ids: state.extra.filter(function (x) { return x !== state.channel; }),
-      options: state.opts, hidden: $('hid').value.trim(), type: state.type, file_id: state.fileId, text: editorHtml(),
-      buttons: btnRead('b-rows'), reactions: state.reactions,
+      options: state.opts, hidden: mType() === 'album' ? '' : $('hid').value.trim(), type: mType(), file_id: state.fileId, text: editorHtml(),
+      media: mType() === 'album' ? mediaArr() : null,
+      buttons: mType() === 'album' ? [] : btnRead('b-rows'), reactions: mType() === 'album' ? '' : state.reactions,
       repeat: $('rep').value, time2: $('t2').value, delete_after: parseInt($('ad').value || '0', 10), when: 'now'};
     if (body.repeat === 'twice') {
       if (!$('t1').value || !$('t2').value || $('t1').value === $('t2').value) { toast(t('ma_err_twice')); return; }
@@ -1560,7 +1710,7 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
   };
   function resetEditor() {
     setEditor(''); btnEditor('b-rows', [], refreshPreview); $('rep').value = ''; $('t1').value = ''; $('t2').value = ''; $('t2-box').style.display = 'none'; $('ad').value = '0';
-    state.reactions = ''; renderReactions(); $('media-del').onclick();
+    state.reactions = ''; renderReactions(); state.more = []; $('media-del').onclick();
     state.opts = []; state.extra = []; $('hid').value = ''; renderOpts(); renderExtra(); refreshPreview();
   }
 
@@ -1592,7 +1742,7 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
     var action = this.value; this.value = ''; if (!action || aiOff()) { return; }
     var text = editorHtml(); if (!text.trim()) { toast(t('ma_err_bad_input')); return; }
     toast('⏳ ' + t('ma_ai_working'));
-    api('ai', {mode: 'edit', text: text, action: action, max: state.type === 'text' ? 4096 : 1024}).then(function (r) {
+    api('ai', {mode: 'edit', text: text, action: action, max: mType() === 'text' ? 4096 : 1024}).then(function (r) {
       if (!r.ok) { toast(errText(r)); return; } setEditor(r.text); haptic('ok'); loadMe();
     });
   };
@@ -1870,8 +2020,8 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
       $('draft-banner').style.display = 'flex';
       $('draft-load').onclick = function () {
         var d = r.draft; resetEditor(); setEditor(d.text); $('draft-banner').style.display = 'none';
-        if (d.type !== 'text' && d.file_id) { state.type = d.type; state.fileId = d.file_id; renderOpts(); $('media-box').style.display = 'flex'; $('media-add').style.display = 'none';
-          $('media-thumb').textContent = '🖼'; $('media-name').textContent = t('ma_media_attached'); }
+        if (d.type !== 'text' && d.file_id) { state.type = d.type; state.fileId = d.file_id; state.more = [];
+          $('media-thumb').textContent = '🖼'; $('media-name').textContent = t('ma_media_attached'); renderMedia(); }
         if (d.button_text) { btnEditor('b-rows', [[[d.button_text, d.button_url || '']]], refreshPreview); }
         if (d.reactions) { state.reactions = d.reactions; renderReactions(); }
         if (d.delete_after) { $('ad').value = String(d.delete_after); }

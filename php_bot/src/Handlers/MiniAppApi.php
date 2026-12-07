@@ -57,7 +57,7 @@ final class MiniAppApi
                 case 'ai':
                     return self::ai($ctx, $in);
                 case 'upload':
-                    return self::upload($ctx, $file);
+                    return self::upload($ctx, $file, !empty($in['any']));
                 case 'draft':
                     return [200, self::draft($ctx)];
                 case 'admin_stats':
@@ -174,7 +174,8 @@ final class MiniAppApi
         $stats = $app->posts->userStats($own);
         return ['ok' => true,
             'user' => ['id' => $ctx->userId, 'name' => $ctx->firstName, 'lang' => $ctx->lang, 'timezone' => $ctx->tzName(), 'tz_set' => $app->tzChosen($ctx->userId),
-                'is_admin' => $app->isAdmin($ctx->userId)],
+                'is_admin' => $app->isAdmin($ctx->userId),
+                'phone' => $app->users->isPhoneVerified($ctx->userId) || $app->users->isUzVerified($ctx->userId)],
             'plan' => ['tier' => $tier, 'name' => Plans::NAMES[$tier], 'free' => $app->isFree($own),
                 'expires' => ($tier === Plans::PRO || $tier === Plans::ULTRA) && !empty($plan['subscription_expires_at'])
                     ? TimeParser::show((string) $plan['subscription_expires_at'], $ctx->tz()) : null,
@@ -519,11 +520,50 @@ final class MiniAppApi
         return [200, ['ok' => true] + $one];
     }
 
+    /**
+     * Albom (2–10 rasm/video): botdagi kabi tugma, reaksiya va yashirin matnsiz.
+     * @return array|string
+     */
+    private static function albumDraft(array $in)
+    {
+        $media = [];
+        foreach (array_slice((array) ($in['media'] ?? []), 0, PostRender::ALBUM_MAX + 1) as $m) {
+            $t = is_array($m) ? (string) ($m[0] ?? '') : '';
+            $f = is_array($m) ? (string) ($m[1] ?? '') : '';
+            if (!in_array($t, ['photo', 'video'], true) || !preg_match('/^[A-Za-z0-9_-]{10,255}$/', $f)) {
+                return 'file';
+            }
+            $media[] = [$t, $f];
+        }
+        if (count($media) < 2 || count($media) > PostRender::ALBUM_MAX) {
+            return 'file';
+        }
+        $text = self::cleanText((string) ($in['text'] ?? ''), 'album');
+        if (is_array($text)) {
+            return ['error' => 'too_long', 'len' => $text[1], 'max' => $text[2]];
+        }
+        $opts = array_values(array_intersect(PostRender::options(is_array($in['options'] ?? null) ? $in['options'] : (string) ($in['options'] ?? '')),
+            ['silent', 'pin', 'protect', 'spoiler', 'above']));
+        $draft = ['type' => 'album', 'file_id' => null, 'text' => $text, 'media' => $media, 'button_text' => null, 'button_url' => null,
+            'reactions' => null, 'delete_after' => null, 'options' => PostRender::optionsString($opts)];
+        $ad = (int) ($in['delete_after'] ?? 0);
+        if ($ad > 0) {
+            if (!in_array($ad, \PostAssist\Keyboards::AUTO_DELETE, true)) {
+                return 'delete_after';
+            }
+            $draft['delete_after'] = $ad;
+        }
+        return $draft;
+    }
+
     /** @return array|string qoralama yoki xato kodi */
     private static function draftFromInput(Ctx $ctx, array $in)
     {
         $type = (string) ($in['type'] ?? 'text');
         $fileId = (string) ($in['file_id'] ?? '');
+        if ($type === 'album') {
+            return self::albumDraft($in);
+        }
         if (!in_array($type, ['text', 'photo', 'video', 'animation', 'document', 'audio'], true)) {
             return 'type';
         }
@@ -812,7 +852,8 @@ final class MiniAppApi
      * Rasm/video yuklash: fayl botning foydalanuvchi bilan chatiga yuboriladi (Telegram file_id olish uchun) va darhol o'chiriladi.
      * @return array{0:int,1:array}
      */
-    private static function upload(Ctx $ctx, ?array $file): array
+    /** @param bool $any bot ekranlari uchun: GIF va boshqa fayllar ham (hujjat sifatida) */
+    private static function upload(Ctx $ctx, ?array $file, bool $any = false): array
     {
         // api.php faqat is_uploaded_file() dan o'tgan faylni beradi
         if ($file === null || ($file['error'] ?? 1) !== UPLOAD_ERR_OK || !is_file((string) ($file['tmp_name'] ?? ''))) {
@@ -824,17 +865,29 @@ final class MiniAppApi
         }
         $path = (string) $file['tmp_name'];
         $mime = self::sniff($path);
+        $name = 'upload';
+        if ($mime === null && $any) {
+            $head = (string) @file_get_contents($path, false, null, 0, 6);
+            $mime = strncmp($head, 'GIF8', 4) === 0 ? 'image/gif' : 'application/octet-stream';
+            $clean = (string) preg_replace('/[^\p{L}\p{N} ._()-]+/u', '', (string) ($file['name'] ?? ''));
+            $name = $clean !== '' ? mb_substr($clean, 0, 60) : 'file';
+        }
         if ($mime === null) {
             return [400, ['ok' => false, 'error' => 'file_type']];
         }
-        $kind = strpos($mime, 'video/') === 0 ? 'video' : 'photo';
-        $method = $kind === 'video' ? 'sendVideo' : 'sendPhoto';
-        $res = $ctx->app->tg->call($method, ['chat_id' => $ctx->userId, $kind => new \CURLFile($path, $mime, 'upload'), 'disable_notification' => true]);
+        $kind = strpos($mime, 'video/') === 0 ? 'video' : ($mime === 'image/gif' ? 'animation' : ($mime === 'application/octet-stream' ? 'document' : 'photo'));
+        $method = ['video' => 'sendVideo', 'animation' => 'sendAnimation', 'document' => 'sendDocument', 'photo' => 'sendPhoto'][$kind];
+        $res = $ctx->app->tg->call($method, ['chat_id' => $ctx->userId, $kind => new \CURLFile($path, $mime, $name), 'disable_notification' => true]);
         if (empty($res['ok'])) {
             return [502, ['ok' => false, 'error' => 'telegram']];
         }
         $msg = $res['result'];
-        $fid = $kind === 'video' ? (string) ($msg['video']['file_id'] ?? '') : (string) (is_array($msg['photo'] ?? null) ? (end($msg['photo'])['file_id'] ?? '') : '');
+        if ($kind === 'photo') {
+            $fid = (string) (is_array($msg['photo'] ?? null) ? (end($msg['photo'])['file_id'] ?? '') : '');
+        } else {
+            // Telegram GIF'ni ba'zan document sifatida qaytaradi
+            $fid = (string) ($msg[$kind]['file_id'] ?? ($msg['document']['file_id'] ?? ''));
+        }
         if (!empty($msg['message_id'])) {
             $ctx->app->tg->call('deleteMessage', ['chat_id' => $ctx->userId, 'message_id' => (int) $msg['message_id']]);
         }
@@ -1007,6 +1060,9 @@ final class MiniAppApi
         $limit = $app->templateLimit($ctx->ownerId());
         if ($app->templates->countFor($ctx->ownerId()) >= $limit) {
             return [400, ['ok' => false, 'error' => 'tpl_limit', 'max' => $limit]];
+        }
+        if ((string) ($in['type'] ?? '') === 'album') {
+            return [400, ['ok' => false, 'error' => 'type']]; // albom shablonga saqlanmaydi
         }
         $draft = self::draftFromInput($ctx, $in);
         if (is_string($draft)) {
