@@ -361,6 +361,9 @@ body{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
 <style id="ui-compact">
 /* Ixcham qatlam: hamma sahifada kichikroq bo'shliq va o'lchamlar (telefon ekraniga ko'proq sig'adi) */
 html body main{padding:0 12px}
+/* chetgacha suriladigan qatorlar sahifa chetiga mos (oldin -16px — sahifa 4px yonga surilardi) */
+html body main .chips.scroll,html body main .days{margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px;scroll-padding:0 12px}
+html,body{overflow-x:hidden}
 html body .card{padding:12px;margin:0 0 10px}
 html body .card h3{margin:0 0 8px;font-size:14.5px}
 html body .stats{gap:8px;margin-bottom:10px}
@@ -1233,7 +1236,7 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
     api('upload', fd, true).then(function (r) {
       $('media-add').disabled = false; $('media-add').textContent = t('ma_add_media');
       if (!r.ok) { toast(errText(r)); return; }
-      state.type = r.type; state.fileId = r.file_id; state.mediaUrl = URL.createObjectURL(f);
+      state.type = r.type; state.fileId = r.file_id; state.mediaUrl = URL.createObjectURL(f); renderOpts();
       $('media-box').style.display = 'flex'; $('media-add').style.display = 'none';
       $('media-thumb').innerHTML = r.type === 'video' ? '<video src="' + state.mediaUrl + '" muted></video>' : '<img src="' + state.mediaUrl + '">';
       $('media-name').textContent = f.name; haptic('ok'); refreshPreview();
@@ -1241,7 +1244,7 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
   };
   $('media-del').onclick = function () {
     state.type = 'text'; state.fileId = ''; state.mediaUrl = ''; $('media-file').value = '';
-    $('media-box').style.display = 'none'; $('media-add').style.display = ''; refreshPreview();
+    $('media-box').style.display = 'none'; $('media-add').style.display = ''; state.opts = state.opts.filter(function (o) { return o !== 'spoiler' && o !== 'above'; }); renderOpts(); refreshPreview();
   };
 
   // ---------- kanal, reaksiya, takror, avto-o'chirish, vaqt
@@ -1316,9 +1319,14 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
 
 
   // ---------- sozlamalar, yashirin matn, yana kanallar
-  var OPTS = ['silent', 'nopreview', 'pin', 'protect', 'comments'];
+  var OPTS = ['silent', 'nopreview', 'pin', 'protect', 'comments', 'spoiler', 'above'];
+  // spoiler va «matn ustida» faqat rasm/video/GIF/albomda (Telegram cheklovi)
+  function optsFor(type) {
+    var vis = ['photo', 'video', 'animation', 'album'].indexOf(type) >= 0;
+    return OPTS.filter(function (o) { return vis || (o !== 'spoiler' && o !== 'above'); });
+  }
   function renderOpts() {
-    $('opt-list').innerHTML = OPTS.map(function (o) {
+    $('opt-list').innerHTML = optsFor(state.type).map(function (o) {
       return '<span class="chip' + (state.opts.indexOf(o) >= 0 ? ' on' : '') + '" data-opt="' + o + '">' + esc(t('ma_opt_' + o)) + '</span>';
     }).join('');
     document.querySelectorAll('[data-opt]').forEach(function (el) {
@@ -1397,7 +1405,7 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
     setEditor(d.text); btnEditor('b-rows', d.buttons && d.buttons.length ? d.buttons : (d.button_text ? [[[d.button_text, d.button_url || '']]] : []), refreshPreview);
     state.reactions = d.reactions || ''; renderReactions(); $('ad').value = String(d.delete_after || 0);
     state.opts = (d.options || []).slice(); renderOpts(); $('hid').value = d.hidden || '';
-    state.type = d.type; state.fileId = d.file_id || ''; state.mediaUrl = '';
+    state.type = d.type; state.fileId = d.file_id || ''; state.mediaUrl = ''; renderOpts();
     if (d.type !== 'text') { $('media-box').style.display = 'flex'; $('media-add').style.display = 'none'; $('media-thumb').textContent = '🖼'; $('media-name').textContent = t('ma_media_attached'); }
     if (d.channel_ref && me && me.channels.some(function (c) { return c.id === d.channel_ref; })) { state.channel = d.channel_ref; renderChannels(); }
     refreshPreview();
@@ -1751,7 +1759,7 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
       rxPicker($('e-rx'), function () { return ed.rx; }, function (v) { ed.rx = v; }, null);
     }
     function drawOpts() {
-      $('e-opts').innerHTML = OPTS.map(function (o) { return '<span class="chip' + (ed.opts.indexOf(o) >= 0 ? ' on' : '') + '" data-eo="' + o + '">' + esc(t('ma_opt_' + o)) + '</span>'; }).join('');
+      $('e-opts').innerHTML = optsFor(p.type).map(function (o) { return '<span class="chip' + (ed.opts.indexOf(o) >= 0 ? ' on' : '') + '" data-eo="' + o + '">' + esc(t('ma_opt_' + o)) + '</span>'; }).join('');
       document.querySelectorAll('[data-eo]').forEach(function (c) { c.onclick = function () { var o = c.getAttribute('data-eo'), i = ed.opts.indexOf(o); if (i >= 0) { ed.opts.splice(i, 1); } else { ed.opts.push(o); } drawOpts(); }; });
     }
     drawRx(); drawOpts();
@@ -1862,7 +1870,7 @@ html body .mk-head,html body .mk-filter,html body .mk-order{display:none}
       $('draft-banner').style.display = 'flex';
       $('draft-load').onclick = function () {
         var d = r.draft; resetEditor(); setEditor(d.text); $('draft-banner').style.display = 'none';
-        if (d.type !== 'text' && d.file_id) { state.type = d.type; state.fileId = d.file_id; $('media-box').style.display = 'flex'; $('media-add').style.display = 'none';
+        if (d.type !== 'text' && d.file_id) { state.type = d.type; state.fileId = d.file_id; renderOpts(); $('media-box').style.display = 'flex'; $('media-add').style.display = 'none';
           $('media-thumb').textContent = '🖼'; $('media-name').textContent = t('ma_media_attached'); }
         if (d.button_text) { btnEditor('b-rows', [[[d.button_text, d.button_url || '']]], refreshPreview); }
         if (d.reactions) { state.reactions = d.reactions; renderReactions(); }

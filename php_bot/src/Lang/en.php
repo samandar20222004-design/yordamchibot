@@ -1092,4 +1092,8 @@ Tap a button or type a <b>country</b> or <b>city</b> — any country: <code>Germ
     'rw_no_post' => 'no «Post messages» right',
     'rw_gone' => 'channel not found or the bot was removed',
     'cron_stale' => "⚠️ <b>Cron hasn't run for {min} min.</b>\n\nScheduled posts now go out only when someone messages the bot. Check the cron job in your hosting panel (every minute, cron.php). Full check: check.php",
+    'btn_o_spoiler' => "🫥 Spoiler",
+    'btn_o_above' => "⬆️ Text on top",
+    'ma_opt_spoiler' => "🫥 Spoiler (blur)",
+    'ma_opt_above' => "⬆️ Text above media",
 ];

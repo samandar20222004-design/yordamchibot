@@ -198,6 +198,10 @@ final class Keyboards
         $time = [self::btn(I18n::t('btn_repeat', $lang), 'p:rep'),
             self::btn((!empty($draft['delete_after']) ? '✅ ' : '') . I18n::t('btn_autodelete', $lang), 'p:ad')];
         $send = $album ? [$o('silent'), $o('protect'), $o('pin')] : [$o('silent'), $o('nopreview'), $o('pin'), $o('protect')];
+        if (in_array((string) ($draft['type'] ?? ''), PostRender::VISUAL, true)) {
+            $send[] = $o('spoiler');
+            $send[] = $o('above');
+        }
         if ($poll && PostRender::pollData($draft)['quiz'] === null) {
             $send[] = $o('multi');
         }

@@ -166,7 +166,9 @@ final class PostRender
     }
 
     /** Post sozlamalari: ovozsiz, havola ko'rinishisiz, pin, nusxa himoyasi. */
-    public const OPTIONS = ['silent', 'nopreview', 'pin', 'protect', 'comments', 'multi'];
+    public const OPTIONS = ['silent', 'nopreview', 'pin', 'protect', 'comments', 'multi', 'spoiler', 'above'];
+    /** Spoiler (xira rasm) va «matn rasm ustida» faqat shu turlarda ishlaydi (Telegram cheklovi). */
+    public const VISUAL = ['photo', 'video', 'animation', 'album'];
 
     /** @param string|array|null $opts @return string[] */
     public static function options($opts): array
@@ -256,6 +258,12 @@ final class PostRender
                 if ($i === 0 && $html !== '') {
                     $item['caption'] = $html;
                     $item['parse_mode'] = 'HTML';
+                    if (in_array('above', $opts, true) && in_array($t, ['photo', 'video'], true)) {
+                        $item['show_caption_above_media'] = true;
+                    }
+                }
+                if (in_array('spoiler', $opts, true) && in_array($t, ['photo', 'video'], true)) {
+                    $item['has_spoiler'] = true;
                 }
                 $media[] = $item;
             }
@@ -275,8 +283,11 @@ final class PostRender
         if ($method === null) {
             return ['ok' => false, 'error_code' => 400, 'description' => 'unsupported post type'];
         }
+        $visual = in_array($type, ['photo', 'video', 'animation'], true);
         return $tg->call($method, ['chat_id' => $chatId, $type => (string) $post['file_id'], 'caption' => $html,
-            'parse_mode' => 'HTML', 'reply_markup' => $markup] + $flags);
+            'parse_mode' => 'HTML', 'reply_markup' => $markup] + $flags
+            + ($visual && in_array('spoiler', $opts, true) ? ['has_spoiler' => true] : [])
+            + ($visual && $html !== '' && in_array('above', $opts, true) ? ['show_caption_above_media' => true] : []));
     }
 
     /** So'rovnoma ma'lumoti (media ustunidan). @return array{options:string[], quiz:?int} */

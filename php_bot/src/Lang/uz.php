@@ -1092,4 +1092,8 @@ Tugmadan tanlang yoki <b>davlat</b> yoxud <b>shahar</b> nomini yozing — istalg
     'rw_no_post' => '«Xabar joylash» huquqi yo\'q',
     'rw_gone' => 'kanal topilmadi yoki bot chiqarilgan',
     'cron_stale' => "⚠️ <b>Cron {min} daqiqadan beri ishlamayapti.</b>\n\nRejalashtirilgan postlar hozircha faqat kimdir botga yozganda chiqadi. Hosting panelida cron vazifasini (har daqiqa, cron.php) tekshiring. To'liq tekshiruv: check.php",
+    'btn_o_spoiler' => "🫥 Spoiler",
+    'btn_o_above' => "⬆️ Matn tepada",
+    'ma_opt_spoiler' => "🫥 Spoiler (xira)",
+    'ma_opt_above' => "⬆️ Matn rasm ustida",
 ];
