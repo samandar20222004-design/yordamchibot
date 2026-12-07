@@ -346,6 +346,20 @@ final class Ai
         if (!$providers) {
             return ['ok' => false, 'error' => 'disabled'];
         }
+        // Matnli so'rovda tanlangan provayder (standart Groq — tez, kuniga ~1000 so'rov) birinchi; Gemini rasm/ovoz uchun asosiy
+        if ($media === null && count($providers) > 1) {
+            $first = strtolower(trim((string) ($this->config->str('ai_text_first') ?: 'groq')));
+            $head = [];
+            $rest = [];
+            foreach ($providers as $p) { // usort PHP 7.4 da barqaror emas — qo'lda ajratamiz
+                if ($p['name'] === $first) {
+                    $head[] = $p;
+                } else {
+                    $rest[] = $p;
+                }
+            }
+            $providers = array_merge($head, $rest);
+        }
         // Yaqinda band/sekin bo'lgan provayder matnli so'rovda oxiriga suriladi — foydalanuvchi bekorga kutmaydi
         if ($media === null && count($providers) > 1) {
             $ready = [];

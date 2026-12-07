@@ -88,7 +88,7 @@ $aiT = static function (string $url, array $h, string $body) use (&$aiCalls, &$a
 $gem = static function (string $t): array {
     return [200, json_encode(['candidates' => [['content' => ['parts' => [['text' => $t]]]]]])];
 };
-$app->ai = new Ai(new Config(['gemini_api_key' => 'GK', 'groq_api_key' => 'QK']), $aiT);
+$app->ai = new Ai(new Config(['gemini_api_key' => 'GK', 'groq_api_key' => 'QK', 'ai_text_first' => 'gemini']), $aiT);
 $prompt = static function (int $i) use (&$aiCalls): string {
     $b = $aiCalls[$i][2] ?? [];
     return (string) ($b['contents'][0]['parts'][0]['text'] ?? $b['messages'][1]['content'] ?? '');

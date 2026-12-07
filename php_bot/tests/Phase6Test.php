@@ -53,7 +53,7 @@ $fake->forced['getFile'] = [['ok' => false, 'error_code' => 400, 'description' =
 T::eq('getFile xato: null', $tgF->fetchFile('FID', 5000), null);
 
 // --- Ai: media faqat Gemini
-$aiG = new Ai(new Config(['gemini_api_key' => 'GK', 'groq_api_key' => 'QK']), $aiT);
+$aiG = new Ai(new Config(['gemini_api_key' => 'GK', 'groq_api_key' => 'QK', 'ai_text_first' => 'gemini']), $aiT);
 $aiQueue = [$gem('Rasm izohi')];
 $r = $aiG->generate('S', 'P', 900, ['mime' => 'image/jpeg', 'data' => 'RAWBYTES']);
 $pt = $parts(0);

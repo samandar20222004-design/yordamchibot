@@ -287,7 +287,7 @@ $oai = static function (string $t): array {
 };
 $ai0 = new Ai(new PostAssist\Config([]), $aiT);
 T::eq('kalitsiz: AI o\'chiq', [$ai0->enabled(), $ai0->generate('s', 'p', 100)['error'] ?? ''], [false, 'disabled']);
-$ai2 = new Ai(new PostAssist\Config(['gemini_api_key' => 'G', 'groq_api_key' => 'Q', 'openrouter_api_key' => 'O']), $aiT);
+$ai2 = new Ai(new PostAssist\Config(['gemini_api_key' => 'G', 'groq_api_key' => 'Q', 'openrouter_api_key' => 'O', 'ai_text_first' => 'gemini']), $aiT);
 T::eq('provayderlar tartibi: gemini -> groq -> openrouter', array_column($ai2->providers(), 'name'), ['gemini', 'groq', 'openrouter']);
 $aiQueue = [$gem('**Post** matni')];
 $r = $ai2->generate('SYS', 'PROMPT', 1000);
@@ -304,10 +304,25 @@ $aiG = new Ai(new PostAssist\Config(['gemini_api_key' => 'G']), $aiT);
 $aiQueue = [[503, 'overloaded'], $gem('Ikkinchi urinishda')];
 $r = $aiG->generate('S', 'P', 1000);
 T::check('faqat Gemini: 503 → 2 soniyadan keyin qayta → javob', $r['ok'] && $r['provider'] === 'gemini' && $r['text'] === 'Ikkinchi urinishda' && count($aiCalls) === 2);
+// Standart: matnli AI avval Groq (tez, katta bepul limit); rasm/ovoz — Gemini
+$aiD = new Ai(new PostAssist\Config(['gemini_api_key' => 'G', 'groq_api_key' => 'Q', 'openrouter_api_key' => 'O']), $aiT);
+$aiCalls = [];
+$aiQueue = [$oai('Groq birinchi')];
+$r = $aiD->generate('S', 'P', 1000);
+T::check('standart: matn avval Groq (Gemini so\'ralmaydi)', $r['ok'] && $r['provider'] === 'groq' && count($aiCalls) === 1 && strpos($aiCalls[0][0], 'groq.com') !== false);
+$aiCalls = [];
+$aiQueue = [[503, 'busy'], $gem('Gemini zaxira')];
+$r = $aiD->generate('S', 'P', 1000);
+T::check('Groq ishlamasa — keyin Gemini (OpenRouter emas)', $r['ok'] && $r['provider'] === 'gemini' && count($aiCalls) === 2 && strpos($aiCalls[1][0], 'googleapis') !== false);
+$aiCalls = [];
+$aiQueue = [$gem('Rasmdan post')];
+$r = $aiD->generate('S', 'P', 1000, ['mime' => 'image/jpeg', 'data' => 'AAAA']);
+T::check('rasm/ovoz — doim Gemini', $r['ok'] && $r['provider'] === 'gemini' && count($aiCalls) === 1 && strpos($aiCalls[0][0], 'googleapis') !== false);
+$aiCalls = [];
 // Sovutish: band/sekin Gemini 10 daqiqa (kvota — 30) matnda oxiriga suriladi; muvaffaqiyatda belgi olinadi
 $kv = [];
 $tNow = 1000000;
-$aiS = new Ai(new PostAssist\Config(['gemini_api_key' => 'G', 'groq_api_key' => 'Q']), $aiT);
+$aiS = new Ai(new PostAssist\Config(['gemini_api_key' => 'G', 'groq_api_key' => 'Q', 'ai_text_first' => 'gemini']), $aiT);
 $aiS->store = static function (string $k, ?string $v = null) use (&$kv): ?string {
     if ($v !== null) {
         $kv[$k] = $v;

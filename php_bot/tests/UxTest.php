@@ -570,7 +570,7 @@ T::check('app.php: statistikada top/vaqt, tezkor vaqtda «⭐ Eng yaxshi»', str
 
 // --- AI: kalit/model xatosi yashirin qolmaydi (log + setup.php tekshiruvi), kalit logga tushmaydi
 $aiLogs = [];
-$aiT = new PostAssist\Services\Ai(new Config(['gemini_api_key' => 'GKEY-SECRET', 'groq_api_key' => 'QKEY']), static function (string $url, array $h, string $b): array {
+$aiT = new PostAssist\Services\Ai(new Config(['gemini_api_key' => 'GKEY-SECRET', 'groq_api_key' => 'QKEY', 'ai_text_first' => 'gemini']), static function (string $url, array $h, string $b): array {
     if (strpos($url, 'googleapis') !== false) {
         return [400, json_encode(['error' => ['code' => 400, 'message' => 'API key not valid: GKEY-SECRET', 'status' => 'INVALID_ARGUMENT']])];
     }
@@ -701,7 +701,7 @@ $aiTr = static function (string $url, array $h, string $b) use (&$aiCalls): arra
     }
     return [500, '{}'];
 };
-$aiH = new PostAssist\Services\Ai(new Config(['gemini_api_key' => 'G', 'groq_api_key' => 'Q', 'gemini_model' => 'gemini-2.5-flash']), $aiTr);
+$aiH = new PostAssist\Services\Ai(new Config(['gemini_api_key' => 'G', 'groq_api_key' => 'Q', 'gemini_model' => 'gemini-2.5-flash', 'ai_text_first' => 'gemini']), $aiTr);
 $aiH->store = $aiStore;
 $aiHLogs = [];
 $aiH->logger = static function (string $m) use (&$aiHLogs): void {
