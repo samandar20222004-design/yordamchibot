@@ -49,6 +49,7 @@ return [
     // Model nomlari (ixtiyoriy). setup.php «model topilmadi» desa — provayder saytidagi yangi nomni shu yerga yozing.
     // 'gemini_model' => 'gemini-3.8-flash',   // bo'sh qoldirsangiz bot o'zi mos modelni topadi
     // 'groq_model' => 'llama-3.3-70b-versatile',
+    // 'uzs_per_usd' => 12700,   // so'm→dollar zaxira kursi (asosiy manba cbu.uz, avto-yangilanadi)
     // 'ai_text_first' => 'groq',   // matnli AI avval shu provayderdan (gemini | groq | openrouter); rasm/ovoz doim Gemini
     // 'openrouter_model' => 'meta-llama/llama-3.3-70b-instruct:free',
     // Kunlik AI so'rovlari (standart: free 5, pro 40, ultra 100). Tugasa — ballar ishlatiladi.

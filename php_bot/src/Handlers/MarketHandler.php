@@ -41,6 +41,27 @@ final class MarketHandler
         return $l['currency'] === 'USD' ? '$' . number_format((int) $l['price'], 0, '', ' ') : number_format((int) $l['price'], 0, '', ' ') . ' UZS';
     }
 
+    /**
+     * Narx ko'ruvchi uchun: so'mdagi e'lon faqat O'zbekistonlik ko'ruvchiga so'mda, boshqalarga «≈ $dollar» (rasmiy kurs, avto-yangilanadi).
+     */
+    public static function priceFor(Ctx $ctx, array $l): string
+    {
+        if (($l['currency'] ?? '') !== 'UZS' || self::isUz($ctx)) {
+            return self::price($l);
+        }
+        return '≈ $' . number_format($ctx->app->fx->toUsd((int) $l['price']), 0, '', ' ');
+    }
+
+    /** O'zbekistonlik ko'ruvchi: raqami tasdiqlangan, o'zbek tilida, yoki o'zi Toshkent/Samarqand vaqtini tanlagan. */
+    private static function isUz(Ctx $ctx): bool
+    {
+        if ($ctx->lang === 'uz' || $ctx->app->users->isUzVerified($ctx->userId)) {
+            return true;
+        }
+        $tz = $ctx->tzName();
+        return ($tz === 'Asia/Tashkent' || $tz === 'Asia/Samarkand') && $ctx->app->tzChosen($ctx->userId);
+    }
+
     private static function banned(Ctx $ctx): bool
     {
         if ($ctx->app->market->isBanned($ctx->userId)) {
@@ -86,7 +107,7 @@ final class MarketHandler
         $r = $ctx->app->market->catalog($cat === 'all' ? null : $cat, $page, $ctx->app->userCountry($ctx->userId));
         $rows = [];
         foreach ($r['rows'] as $l) {
-            $rows[] = [Keyboards::btn(self::flagOf($l) . ' ' . mb_substr((string) $l['title'], 0, 20) . ' · ' . self::fmtNum((int) $l['subscribers']) . ' · ' . self::price($l), 'mk:v:' . (int) $l['id'])];
+            $rows[] = [Keyboards::btn(self::flagOf($l) . ' ' . mb_substr((string) $l['title'], 0, 20) . ' · ' . self::fmtNum((int) $l['subscribers']) . ' · ' . self::priceFor($ctx, $l), 'mk:v:' . (int) $l['id'])];
         }
         $nav = [];
         if ($page > 0) {
@@ -121,7 +142,7 @@ final class MarketHandler
         $r = $ctx->app->market->catalog(null, 0, $ctx->app->userCountry($ctx->userId), null, $q);
         $rows = [];
         foreach ($r['rows'] as $l) {
-            $rows[] = [Keyboards::btn(self::flagOf($l) . ' ' . mb_substr((string) $l['title'], 0, 20) . ' · ' . self::fmtNum((int) $l['subscribers']) . ' · ' . self::price($l), 'mk:v:' . (int) $l['id'])];
+            $rows[] = [Keyboards::btn(self::flagOf($l) . ' ' . mb_substr((string) $l['title'], 0, 20) . ' · ' . self::fmtNum((int) $l['subscribers']) . ' · ' . self::priceFor($ctx, $l), 'mk:v:' . (int) $l['id'])];
         }
         $rows[] = [Keyboards::btn($ctx->t('btn_mk_search'), 'mk:q')];
         $rows[] = Keyboards::navRow($ctx->lang, 'mk:cat');
@@ -149,7 +170,7 @@ final class MarketHandler
         $rows[] = Keyboards::navRow($ctx->lang, 'mk:l:' . $l['category'] . ':0');
         $ctx->edit($ctx->t('mk_card', [
             'title' => Html::e((string) $l['title']), 'username' => Html::e((string) $l['username']), 'subs' => number_format((int) $l['subscribers'], 0, '', ' '),
-            'cat' => $ctx->t('mkc_' . $l['category']), 'price' => self::price($l),
+            'cat' => $ctx->t('mkc_' . $l['category']), 'price' => self::priceFor($ctx, $l),
             'desc' => trim((string) $l['description']) !== '' ? Html::e((string) $l['description']) : '—',
         ]) . "\n" . $ctx->t('mk_region_line', ['region' => Html::e(Region::label((string) ($l['country'] ?? ''), $ctx->lang))]), Keyboards::inline($rows));
     }
@@ -299,7 +320,7 @@ final class MarketHandler
         $lines = [];
         foreach ($ctx->app->market->mine($ctx->userId) as $l) {
             $id = (int) $l['id'];
-            $lines[] = '• ' . self::flagOf($l) . ' <b>' . Html::e((string) $l['title']) . '</b> — ' . self::price($l) . ' · ' . $ctx->t('mk_st_' . $l['status']);
+            $lines[] = '• ' . self::flagOf($l) . ' <b>' . Html::e((string) $l['title']) . '</b> — ' . self::priceFor($ctx, $l) . ' · ' . $ctx->t('mk_st_' . $l['status']);
             if ($l['status'] !== 'banned') {
                 $rows[] = [Keyboards::btn(($l['status'] === 'active' ? '🙈 ' : '👁 ') . mb_substr((string) $l['title'], 0, 12), 'mk:hide:' . $id),
                     Keyboards::btn(self::flagOf($l), 'mk:rg:' . $id), Keyboards::btn('🔄', 'mk:upd:' . $id), Keyboards::btn('🗑', 'mk:del:' . $id)];

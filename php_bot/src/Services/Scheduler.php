@@ -122,6 +122,9 @@ final class Scheduler
                 'haftalik hisobot' => function () use ($deadline): void {
                     \PostAssist\Handlers\StatsHandler::weekly($this->app, $deadline);
                 },
+                'valyuta kursi' => function (): void {
+                    $this->app->fx->refresh();
+                },
                 'kanal huquqi' => function (): void {
                     $this->rightsPreflight();
                 },

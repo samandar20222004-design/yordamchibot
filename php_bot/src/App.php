@@ -63,6 +63,8 @@ final class App
     public \PostAssist\Services\Look $look;
     /** @var \PostAssist\Services\Rss */
     public $rssClient;
+    /** @var \PostAssist\Services\Fx so'm → dollar kursi (birja narxlari chet ellik uchun dollarda) */
+    public $fx;
     public Ai $ai;
     /** @var callable|null webhook.php: Telegram'ga javobni darhol qaytarib, ulanishni yopadi (albom kutish uchun) */
     public $releaseClient = null;
@@ -129,6 +131,9 @@ final class App
         $this->ai->clock = function (): int {
             return $this->now()->getTimestamp();
         };
+        $this->fx = new \PostAssist\Services\Fx((float) $config->str('uzs_per_usd'));
+        $this->fx->store = $this->ai->store;
+        $this->fx->clock = $this->ai->clock;
         $this->sleeper = static function (int $ms): void {
             usleep($ms * 1000);
         };

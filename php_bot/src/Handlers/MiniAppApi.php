@@ -931,7 +931,7 @@ final class MiniAppApi
     private static function listingOut(Ctx $ctx, array $l): array
     {
         return ['id' => (int) $l['id'], 'title' => (string) ($l['title'] ?? ''), 'username' => (string) $l['username'],
-            'subscribers' => (int) $l['subscribers'], 'price' => MarketHandler::price($l), 'category' => (string) $l['category'],
+            'subscribers' => (int) $l['subscribers'], 'price' => MarketHandler::priceFor($ctx, $l), 'category' => (string) $l['category'],
             'category_name' => I18n::t('mkc_' . $l['category'], $ctx->lang), 'description' => (string) ($l['description'] ?? ''),
             'country' => (string) ($l['country'] ?? '') !== '' ? (string) $l['country'] : \PostAssist\Services\Region::GLOBAL,
             'region' => \PostAssist\Services\Region::label((string) ($l['country'] ?? ''), $ctx->lang), 'flag' => MarketHandler::flagOf($l),
